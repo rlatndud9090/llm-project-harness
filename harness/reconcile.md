@@ -28,6 +28,10 @@
 
 ---
 
+## 2.12.0
+
+- (없음)
+
 ## 2.11.0
 
 - (배선) AGENTS.md의 LLM-HARNESS 블록에 지식 조회 안내 줄(`knowledge.mjs brief --paths`)이 추가됐다.

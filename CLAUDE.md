@@ -19,6 +19,9 @@ harness is distributed as a Claude Code plugin (Claude-Code-only).
   뜻이다. 이 스킬들은 **소비 프로젝트에서만** 실행한다.
 - 하네스 자기수정을 위해 `docs/raw`, `docs/wiki`, PRD, ADR, 승인 frontmatter,
   `state.md`를 만들지 않는다.
+- 하네스 변경을 제안하기 전에 `docs/provider/decisions.md`(결정 레지스트리)를 확인해 이미 결정·기각된
+  안을 다시 제안하지 않는다. `docs/provider/`는 provider 전용 개선 이력이며 위의 `docs/raw`·`docs/wiki`
+  금지와 별개다(`AGENTS.md` "Project Boundary").
 - 그래도 provider 모드 검증은 돌린다:
   `npm run harness:check && npm run lint && npm run build && npm run test:run`.
 

@@ -69,6 +69,13 @@ The `docs/` namespace is reserved for consuming projects. This harness
 repository must not reintroduce `docs/harness`, `docs/raw`, `docs/wiki`, or
 `docs/knowledge` as its own operating structure.
 
+The one provider-only exception is `docs/provider/`: a plain record of the
+harness's own improvement history (`decisions.md` decision registry and
+`research/` analyses). It is not a consumer operating structure and no harness
+tool reads or generates it. Before proposing a harness change, check
+`docs/provider/decisions.md` so rejected or already-settled ideas are not
+re-proposed.
+
 ## Consumer Project Model
 
 A consuming project should look like this:

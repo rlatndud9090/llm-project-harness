@@ -1,0 +1,435 @@
+# durable 결정·금지사항 레지스트리
+
+하네스 provider 저장소에 대해 **다시 뒤집지 않기로 한 결정**과 **재도입을 금지한 방식**만 모은다. 일회성 작업 기록은 [CHANGELOG](../../CHANGELOG.md)와 [research/](research/)에 있다.
+
+읽는 법:
+
+- 각 항목은 결정, 근거, 시점·버전, 재론 조건 순이다. "재론 조건"이 "없음"이면 재론하지 않는다.
+- 시점이나 버전이 기록으로 확인되지 않으면 "미상"이라 적었다. 추측하지 않는다.
+- 결정이 폐기되면 항목을 지우지 않고 "폐기됨"으로 표시한다.
+- 이 저장소의 사용자는 하네스 소유자 한 사람이다. "사용자 결정"은 그 사람이 직접 내린 결정이다.
+
+목차: 1 배포·플러그인(D-01~11) / 2 CI(D-12~14) / 3 승인 정책(D-15~23) / 4 격리·PR 가드(D-24~28) / 5 세션 UX(D-29~30) / 6 지식 계층(D-31~34) / 7 위키(D-35~37) / 8 리뷰·가이드·토큰(D-38~41, D-47) / 9 작업 방식(D-42~46)
+
+---
+
+## 1. 배포·플러그인
+
+<a id="d-01"></a>
+### D-01 배포는 Claude Code 전용 플러그인, 엔진은 플러그인 단일 홈
+
+- 결정: 하네스는 Claude Code 플러그인으로만 배포한다. 엔진(`scripts/harness/*.mjs`)은 플러그인 안에만 두고 세션에서는 `${CLAUDE_PLUGIN_ROOT}`로 호출한다. devDependency와 git submodule 방식으로 되돌리지 않는다. "플러그인은 불가능하다"는 논리를 다시 꺼내지 않는다.
+- 근거: 옛 반려 사유는 "플러그인은 Claude 전용이라 CI·git 훅의 Node 엔진과 Codex 어댑터를 대체하지 못한다"였다. Codex 지원을 버렸고(D-02), 세션 밖 집행은 `/lph-init`이 소비 레포에 깔아 주는 얇은 배선(CI composite action, 절대경로가 baking된 git 훅)으로 해결했다. 우회 불가 게이트는 그대로 보존된다. 배포 계보는 submodule, devDependency(v1.0.0, 2026-08-05), 플러그인(v2.0.0) 순이다.
+- 시점: 2026-08-08, v2.0.0
+- 재론: 없음. 사용자가 명시적으로 뒤집을 때만.
+
+<a id="d-02"></a>
+### D-02 Codex·타 에이전트 보편 호환을 재도입하지 않는다
+
+- 결정: `.codex/` 어댑터와 Codex 병행 지원을 되살리지 않는다.
+- 근거: 사용자가 도구 중립 설계를 버리고 Claude Code 생태계에 완전히 편입하기로 했다. 이로써 어댑터 base 사본 관리 부담이 사라졌다.
+- 시점: 2026-08-08, v2.0.0
+- 재론: 없음. 참고: `pr-codex-loop`·`pr-codex-once`의 "codex"는 PR에 달리는 Codex 자동 리뷰 봇을 가리키는 이름이지 런타임 호환이 아니다.
+
+<a id="d-03"></a>
+### D-03 플러그인 name은 `lph`, 활성화 키와 prefix 상수를 분리한다
+
+- 결정: `.claude-plugin/plugin.json`의 `name`은 `lph`로 유지한다(slash prefix는 `/lph:`). marketplace의 `name`과 `plugins[].name`은 `llm-project-harness`를 유지한다. `init.mjs`는 활성화 키용 `MARKETPLACE_NAME`과 prefix용 `PLUGIN_NAME="lph"`를 분리해 쓴다.
+- 근거: 한 상수가 활성화 키와 표시 prefix 두 역할을 겸하던 것이 함정이었다. prefix는 plugin.json의 name만 바꾸면 된다.
+- 시점: 2026-08-25, v2.6.0 (6420a04). 이전에 2026-08-13과 08-17 두 번 보류했다.
+- 재론: 없음. 주의: plugin name 변경 시 소비자 settings 키가 자동으로 리네이밍된다는 내용은 공식 문서에 없다. 옛 prefix로 뜨면 소비자는 `/plugin`에서 이 플러그인을 비활성화했다가 재활성화한다(CHANGELOG·reconcile에 명시됨).
+
+<a id="d-04"></a>
+### D-04 커맨드와 스킬의 동명 금지
+
+- 결정: `commands/<name>.md`와 `skills/<name>/`을 같은 이름으로 두지 않는다. 슬래시 커맨드가 필요하면 스킬과 다른 이름을 쓴다. 유일하게 남은 커맨드는 `artifact-check`(스킬은 `artifact-validation`)다.
+- 근거: 같은 이름이 커맨드와 스킬 양쪽에 등록되면 Claude Code가 스킬 호출에 플러그인 prefix를 강제한다. 공식 문서에 없는 관찰된 동작이다. 충돌하던 커맨드 3종(kickoff, wiki-ingest, harness-init)은 스킬과 순수 중복이라 무손실로 제거했다.
+- 시점: 2026-08-10, v2.2.1 (f9df42e). `artifact-check`의 `assertNoCommandSkillNameCollision`이 provider 모드에서 기계 강제한다.
+- 재론: 없음.
+
+<a id="d-05"></a>
+### D-05 개명한 스킬의 옛 이름을 재추가하지 않는다
+
+- 결정: `harness-init`(현 `lph-init`), `pr-review-check-loop`(현 `pr-codex-loop`), `pr-review-check-once`(현 `pr-codex-once`)를 옛 이름으로 다시 만들지 않는다. `pr-self-loop`는 개명 대상이 아니다.
+- 근거: 개명이 확정된 사항이다. `lph-init`은 플러그인 전환 후 진입점 정리, `pr-codex-*`는 리뷰 대상(Codex)을 이름에 드러내기 위한 것이다.
+- 시점: `lph-init` 2026-08-11 v2.3.0, `pr-codex-*` 2026-08-25 v2.6.0
+- 재론: 없음.
+
+<a id="d-06"></a>
+### D-06 소비 레포 발자국은 얇은 배선만
+
+- 결정: 소비 레포에는 `.harness.json`, `.claude/settings.json`(마켓플레이스와 enabledPlugins), CI 워크플로(composite action 호출), docs 스캐폴드만 둔다. 엔진 사본, 심링크, devDependency는 두지 않는다. `.harness.json`의 존재가 플러그인의 SessionStart·PreToolUse 훅을 켜는 키다.
+- 근거: `.harness.json`이 없는 무관한 레포를 전역 플러그인이 침범하지 않게 하고, 소비자에게 엔진 버전 결합을 만들지 않기 위해서다.
+- 시점: 2026-08-08, v2.0.0
+- 재론: 배선을 늘리는 제안은 D-07과 함께 검토한다. 소비자 앱 코드를 수정해야 하는 안(예: 탭 제목 주입)은 이 원칙 때문에 기각한 전례가 있다([session-bottleneck](research/2026-12-16-session-bottleneck.md) P3).
+
+<a id="d-07"></a>
+### D-07 소비 레포에 게이트 shim을 커밋하지 않는다
+
+- 결정: 소비자 로컬 전체 게이트 진입점은 문서화로만 안내한다(pre-commit 훅, `git commit`, `/lph:artifact-validation` 스킬, CI). 커밋되는 `npm run gate` 같은 shim을 재도입하지 않는다.
+- 근거: 커밋된 스크립트는 세션 밖에서 플러그인 경로를 안정적으로 찾을 수 없다. baked 경로나 탐색 경로는 이식되지 않고, 버전 결합 문제가 재발한다.
+- 시점: 2026-08-10, v2.2.0 (7a531d2), 안건 C1
+- 재론: 플러그인 경로를 세션 밖에서 안정적으로 해석하는 공식 방법이 생기면.
+
+<a id="d-08"></a>
+### D-08 `.harness.json` 스키마는 `{harness, version}`만
+
+- 결정: `.harness.json`에 `areas`, `sections` 등 다른 키를 다시 넣지 않는다. 신규 생성에서 제외하고 version bump 시 옛 키를 제거한다.
+- 근거: 두 키는 흔적에 불과했다. area의 진실은 wiki index의 `### ` 헤딩이고 게이트는 플래그 배열을 읽지 않는다. 스키마가 커지면 소비자 정합 부담만 늘어난다.
+- 시점: 2026-08-10, v2.2.0, 안건 A6
+- 재론: 없음. 새 키가 필요하다는 제안(예: tail 위임 키)도 이 결정으로 기각했다.
+
+<a id="d-09"></a>
+### D-09 CI의 node 버전을 하드코딩하지 않는다
+
+- 결정: `.nvmrc`가 있으면 `node-version-file: '.nvmrc'`, 없으면 `lts/*`를 쓴다.
+- 근거: 옛 `20` 하드코딩이 신 ICU 전용 `Intl.NumberFormat` 옵션을 구 node에서 RangeError로 오탐한 실증 실패가 있었다.
+- 시점: 2026-08-10, v2.2.0, 안건 A7
+- 재론: 없음.
+
+<a id="d-10"></a>
+### D-10 옛 설치 이관 시 `docs/raw/**`는 잔존 참조 스윕에서 제외
+
+- 결정: `lph-init`의 이관 잔존 참조 리포트(`.harness`, `harness:*`)는 `docs/raw/**`를 절대 건드리지 않는다. 이관 시 `package-lock.json`의 `llm-project-harness` 항목은 직접 제거한다(pnpm·yarn은 재생성 경고).
+- 근거: `docs/raw/**`는 append-only 불변 이력이라 당시 사실인 `.harness` 언급은 그대로 두는 것이 맞다. lockfile을 정리하지 않으면 `npm ci`가 어긋난다.
+- 시점: 2026-08-10, v2.2.0, 안건 A4/A5/A1/A2
+- 재론: 없음.
+
+<a id="d-11"></a>
+### D-11 소비자 hard-fail sync 게이트는 부활하지 않는다. 버전 정합은 비강제 진단
+
+- 결정: 옛 `.harness-sync`, `harness:sync`, `assertHarnessSync`를 되살리지 않는다. 버전 정합은 `harness/reconcile.md`(버전 키 원장)와 `/lph-doctor`(진단 전용, 비강제)로 한다. 버전은 `package.json`, `plugin.json`, `marketplace.json`(`.version`과 `plugins[].version`)과 `reconcile.md` 항목을 함께 올린다. provider 게이트 `assertReconcileLedgerCurrent`가 현재 버전 항목의 존재를 강제한다.
+- 근거: 플러그인 모델에서는 모든 소비 레포가 같은 플러그인 버전을 참조하므로 갱신이 마켓플레이스로 일원화된다. 소비자를 hard-fail시키는 게이트는 필요 없고, 마지막 정합 버전(`.harness.json` version)과 설치 버전을 비교해 조치를 제시하는 진단이면 된다.
+- 시점: 옛 게이트 폐기는 2026-08-08 v2.0.0, 진단 도구 신설은 2026-08-11 v2.3.0
+- 재론: 없음.
+
+---
+
+## 2. CI
+
+<a id="d-12"></a>
+### D-12 소비자 CI 템플릿에 `push: [main]` 트리거를 재도입하지 않는다
+
+- 결정: 소비자 워크플로는 PR 전용(`pull_request: branches: [main]`)이다. provider 저장소 자신의 워크플로는 main 직행이라 `push: [main]`을 유지한다.
+- 근거: merge 후 재실행의 정체는 squash-merge 커밋이 push 게이트를 트립하던 것이었다. 소비자의 모든 코드는 PR을 거치므로 PR 게이트가 커버하고, main 직접 push의 승인·정합 검사는 로컬 pre-commit(`harness:check`)이 맡는다.
+- 시점: 2026-08-15, v2.4.0 (d479712)
+- 재론: 소비자가 main 직접 push를 정상 흐름으로 쓰게 되면.
+
+<a id="d-13"></a>
+### D-13 docs-only 최적화를 `paths-ignore`로 바꾸지 않는다. `harness:check`는 항상 실행
+
+- 결정: docs-only PR은 `harness:check`만 돌리고 lint·build·test는 건너뛴다. 이 분기는 엔진(`ci-scope.mjs`, `action.yml`)에 둔다. 워크플로 레벨의 `paths-ignore: docs/**`로 대체하지 않는다.
+- 근거: `paths-ignore`는 branch↔raw 정합과 승인 원장 정합을 보는 `harness:check`까지 누락시킨다.
+- 시점: 2026-08-15, v2.4.0
+- 재론: 없음.
+
+<a id="d-14"></a>
+### D-14 CI 스코프 판정이 애매하면 항상 full
+
+- 결정: PR base 대비 three-dot diff가 `docs/` 아래에만 있을 때만 check-only이고, 판정 실패·애매·비PR은 full로 떨어진다(fail-safe). 한글 파일명을 위해 `core.quotePath=false`를 쓴다.
+- 근거: 검사를 건너뛰는 쪽의 오판은 되돌릴 수 없는 누락이다. 소비자 stale-base 갭은 브랜치 보호의 "require branches up to date"로 닫도록 `lph-init`에서 권고한다.
+- 시점: 2026-08-15, v2.4.0
+- 재론: 없음.
+
+---
+
+## 3. 승인 정책
+
+<a id="d-15"></a>
+### D-15 승인 게이트는 구조를 기계 강제하고 의미는 모델 재량
+
+- 결정: PRD `approved`와 ADR `accepted`는 네 겹으로 강제한다. unit별 `state.md` 승인 원장, 유일한 정규 경로인 `harness:approve` CLI, PreToolUse 가드(편집 결과를 재구성해 승인 status 플립을 차단), CI다. CI가 유일한 우회 불가 계층이고 로컬 훅은 `--no-verify`·Bash·MCP로 우회될 수 있다.
+- 근거: 사용자의 실제 실패는 애매한 발화를 승인으로 오인해 구현으로 돌진하는 비악의적 drift였고, 이 구조가 이를 막는다.
+- 시점: 2026-07-02 대폭 강화. 버전 미상(v1 이전).
+- 재론: 구조 약화 제안(가드 완화, transport 가드 제거 등)은 재론 금지. 강화는 가능.
+
+<a id="d-16"></a>
+### D-16 별도 사람 승인 커밋, git-author 대조는 기각
+
+- 결정: "승인은 사람이 직접 한 커밋이어야 한다", "git author로 승인자를 대조한다"는 방식을 채택하지 않는다. 설정 파일이나 커밋 sha를 승인 근거로 쓰는 변형도 같은 계열로 본다.
+- 근거: 사용자가 번거로워 한다. 이 방식의 변형들이 반복해서 제안되어 같은 계열로 일괄 기각했다.
+- 시점: 2026-07-02
+- 재론: 없음.
+
+<a id="d-17"></a>
+### D-17 인용 진위 위조는 잔여 위험으로 수용
+
+- 결정: 작정한 에이전트가 `harness:approve`에 가짜 `--quote`를 넣는 위조는 기계로 100% 막지 못하며, 이를 잔여 위험으로 수용한다. 감사 기록(원장)에는 남는다.
+- 근거: 단일 에이전트 텍스트 환경에는 사용자 의도의 oracle이 없다. 2026-07-02 적대적 레드팀(5각도와 비평)이 이 잔여가 최종 천장임을 확인했다.
+- 시점: 2026-07-02
+- 재론: **인용 출처 대조 훅(레이더 후보 T7)은 이 수용 결정을 다시 여는 것이다.** 착수 전에 사용자 확인이 필요하며, 마찰 없이 출처만 강제한다는 점과 slash 커맨드·subagent의 transcript 형태 실측 결과를 근거로 제시한다. [radar-triage](research/2026-11-27-radar-triage.md) 참조.
+
+<a id="d-18"></a>
+### D-18 승인은 2단계: 사전 승인과 최종 확정
+
+- 결정: 사전 승인(PRD `review`→`pre-approved`, ADR `proposed`→`pre-accepted`)이 feature-develop 진입 게이트이고, 최종 확정(`approved`/`accepted`)은 PR 직전이다. 사전 승인된 동안 사용자 확인 하에 본문 개정을 허용하며 status는 유지하고 단계 로그에 남긴다. 최종 단계에서 ADR이 `pre-accepted`로 남는 것은 차단한다.
+- 근거: 구현 중 개정을 허용하면서도 shipped 결정이 잠정·가변 상태로 남는 비대칭을 막는다. 가드는 본문 편집을 막지 않고 4개 승인 status 플립만 차단한다.
+- 시점: 2026-07-29
+- 재론: 없음.
+
+<a id="d-19"></a>
+### D-19 one-shot의 포괄 위임은 transport로 정직하게 기록하고, 머지는 수동
+
+- 결정: `one-shot` 호출 자체를 사용자의 명시적 포괄 사전위임으로 본다. 각 게이트에서 사용자의 실제 위임 발화를 `--quote`로 쓰고 transport를 `one-shot`으로 기록해, 개별 승인이 아니라 포괄 위임임을 감사자에게 드러낸다. 무인 범위는 리뷰 수렴까지이고 머지는 수동이다. 게이트 red, 제품 판단, 요구를 뒤집는 개정에서는 멈추고 보고한다. PR 리뷰·머지 정리 스킬은 이름을 박지 않고 역할로 조건부 참조한다.
+- 근거: 승인 게이트를 없애지 않고 D-17의 잔여를 정직하게 활용한다. 머지는 되돌리기 어려운 외부 노출이라 무인 범위 밖이다.
+- 시점: 2026-07-30
+- 재론: 없음. 사용자가 두 결정(위임으로 기록, 리뷰 수렴까지 무인)을 직접 골랐다.
+
+<a id="d-20"></a>
+### D-20 `make-pr` 호출 자체가 명시적 최종 승인
+
+- 결정: `make-pr` 호출을 "최종 PRD/ADR을 이대로 확정하고 PR을 올려라"는 최종 승인으로 규정하고 되묻지 않는다. 최종본은 통보한다. transport `make-pr`은 `--final`과만 쓸 수 있다(코드 가드). 빌드 중 개정이 사전 승인된 요구·결정을 뒤집는 수준이면 확정 전에 멈추고 확인한다.
+- 근거: 호출해도 최종 승인을 다시 묻는 마찰이 잦았다. 되묻기를 없애되 감사 컬럼 오라벨(사전 승인 티어에 make-pr 라벨)을 코드로 막는다.
+- 시점: 2026-07-31
+- 재론: `--quote`는 계속 사용자의 실제 호출 발화여야 하며, 합성 인용이나 transport 가드 제거는 재론 금지. P4(통합 질문)의 후속 안으로 제안된 "무인 머지"도 이 결정과 충돌해 기각했다.
+
+<a id="d-21"></a>
+### D-21 prd-helper와 adr-helper의 단계를 `state.md` stage로 분리
+
+- 결정: pre-ADR stage(`kickoff`, `prd-draft`, `prd-review`, `awaiting-approval`)에서는 `adr.md` 작성을 차단한다. `adr-helper` 진입이 stage를 `adr-draft`로 올리는 명시 행위다. ADR이 필요하면 PRD 승인을 보류하고 `harness:approve --adr` 한 번으로 PRD와 ADR을 원자적으로 통합 승인한다. ADR 필요 여부와 이유는 PRD의 `## ADR 필요 여부`에 쓴다.
+- 근거: prd-helper가 같은 흐름으로 ADR까지 건드리던 누수를 구조로 막는다. ADR 피드백이 PRD 수정으로 이어지므로 통합 승인이 맞다. "미작성" 판별은 `{…}` 토큰 존재가 아니라 템플릿 스켈레톤 본문과의 정규화 대조로 한다(토큰 방식은 부분 작성으로 우회되는 blocker였다).
+- 시점: 2026-07-05
+- 재론: `state.md`가 없으면 가드와 백스톱이 모두 fail-open이 되는 트레이드오프는 사용자가 알고 열어 두었다(정상 흐름에서는 kickoff이 항상 생성). 닫으려면 feature 단위의 `state.md` 필수화와 legacy 처리가 필요하다.
+
+<a id="d-22"></a>
+### D-22 PRD 고도는 루브릭과 짝 예시로 잡고, 하드 게이트를 재도입하지 않는다
+
+- 결정: PRD의 코드 수준 디테일 누수는 `harness/templates/examples/README.md` 한 곳에 정의한 3층 고도표, 누수 부검 대조표, 3문항 self-check(고유명사 소거 판정 포함)와 도메인 중립 짝 예시로 대응한다. 다른 문서는 이를 얇게 참조만 한다. 수용 기준 체크박스 강제와 `examples/` 존재 강제 같은 하드 게이트는 재도입하지 않는다. 학술·회사 인용은 공용 문서에 박지 않는다.
+- 근거: 경계가 fuzzy한 의미 판정을 리터럴 게이트로 강제하면 오탐이 나고 Goodhart가 된다. 교육 자료를 소비자 게이트로 미는 것은 층위 혼동이다. 인용은 공용성이 없고 오귀속 위험이 있다(초안에서 5건 오귀속). 루브릭을 복제하면 drift한다.
+- 시점: 2026-07-23 (9807823)
+- 재론: 없음. 레이더 후보 T8의 "수용 기준 대조로 BLOCKER 승격"도 같은 이유로 잘라냈다.
+
+<a id="d-23"></a>
+### D-23 하네스는 구조만 기계 강제하고 의미는 모델 재량
+
+- 결정: `harness:check`와 `gate`는 구조(파일 존재, frontmatter 모양, branch↔raw 일치, 링크 해결, 후진 상태 전이 차단)만 강제한다. 내용이 실제로 채워졌는지, 승인이 진짜인지, 한국어인지, 단계 순서는 서술형 프로토콜과 모델의 재량이다. 이 원칙이 새 게이트 제안의 1차 심사 기준이다.
+- 근거: 2026-06-16 전문 리뷰(5차원 적대적 검증)에서 이 갭을 평가했고, 의미를 기계로 판정하려는 안은 오탐과 Goodhart 문제로 번번이 기각됐다. 보강은 placeholder sentinel 검사, next-feature→kickoff anchor, 어댑터 drift 검사 등 구조 쪽으로만 했다. 생성기(단일 출처화)는 검토했으나 사용자가 drift 검사만 두기로 결정했다.
+- 시점: 2026-06 (전문 리뷰 2026-06-16)
+- 재론: 없음.
+
+---
+
+## 4. 격리·PR 가드
+
+<a id="d-24"></a>
+### D-24 bgIsolation 딜레마: 격리는 Claude Code 기본값에, draft·무단 PR은 하네스 훅에
+
+- 결정: 하네스는 `worktree.bgIsolation`을 건드리지 않는다(미설정이면 기본 isolate). 격리는 Claude Code에 맡기고, draft PR과 최종 승인 없는 PR은 `claude-pr-guard.mjs` PreToolUse 훅(matcher `Bash|create_pull_request`)이 막는다. 훅은 작업 단위 컨텍스트에서만 동작하고 그 밖은 fail-open이다. `make-pr`은 항상 ready PR을 만든다.
+- 근거: `bgIsolation`은 두 모드를 패키지로 준다. `none`이면 격리 없이 작업하고, 미설정이면 격리되지만 종료 시 보존용 draft PR이 자동 생성된다. 격리만 켜고 draft 주입만 끄는 설정은 없다. 격리와 PR을 자연어 자문으로만 다루면 세션 주입 지침이 이기므로, 각 부작용을 강제 가능한 주체에게 배치했다. 보존 PR은 항상 draft이고 `make-pr`은 항상 ready라서 draft 차단 하나로 두 증상을 닫는다.
+- 시점: 2026-09-08, v2.10.0 (c711f02)
+- 재론: 없음. 미실증 전제가 하나 있다. 보존 draft PR이 모델 tool 호출로 열린다는 것이다. Claude Code 런타임이 직접 만든다면 훅 밖이고, 그때는 `make-pr` ready 불변식이 병렬 방어다.
+
+<a id="d-25"></a>
+### D-25 PR 가드의 durable 제약
+
+- 결정: ① `make-pr`에 "사용자가 요청하면 draft 허용" 카브아웃을 다시 넣지 않는다. ② MCP PR 감지에 `mcp__github__` 프리픽스를 하드코딩하지 않는다(`create_pull_request`로 끝나는 tool 전부). ③ 플래그 감지는 따옴표를 제거한 뒤에 한다(`--title`/`--body` 속 `--draft` 리터럴 오탐 방지). ④ 훅은 `lib.mjs`의 순수 함수만 import하고 git·파일 접근은 `payload.cwd`로 명시한다(`REPO_ROOT=cwd` 바인딩 함정).
+- 근거: ①은 훅이 의도를 못 봐 문서와 기계가 어긋나서 리뷰 지적으로 제거했다. 하네스에는 draft 흐름이 없다.
+- 시점: 2026-09-08, v2.10.0 (c711f02)
+- 재론: 없음. 알려진 우회: `--head`로 다른 브랜치를 지정하면 현재 브랜치 기준이라 우회된다(의도된 fail-open 스코프). draft에는 git 시점 백스톱이 없어 이 훅이 유일한 강제점이다.
+
+<a id="d-26"></a>
+### D-26 `lph-init`은 소비 레포에 `worktree.bgIsolation`을 심지 않는다
+
+- 결정: init은 `.claude/settings.json`에 마켓플레이스와 `enabledPlugins` 두 키만 additive로 쓰고 워크트리 키는 건드리지 않는다. 회귀 테스트가 재주입을 봉인한다.
+- 근거: kickoff이 "세션은 워크트리로 격리돼 있어야 한다"로 못 박힌 뒤(D-27), 그 격리를 무력화하는 `bgIsolation: none`을 같은 하네스가 심는 것은 정면 충돌이다. 옛 주입은 additive라 이미 심긴 레포에서는 자동 제거되지 않으므로 수동 삭제가 필요하다(reconcile 2.9.0 산출물 조치, doctor가 잔존을 감지).
+- 시점: 2026-09-03, v2.9.0
+- 재론: 없음. 이전의 "init이 `none`을 심는다"(2026-07-05)는 폐기됨.
+
+<a id="d-27"></a>
+### D-27 kickoff의 격리 판정은 git 사실만, 자동 브랜치 전환은 하지 않는다
+
+- 결정: 이미 격리된 워크트리인지는 `git rev-parse --git-dir`과 `--git-common-dir`이 다른지로만 판정한다(`isLinkedWorktree`). 격리된 세션이면 `EnterWorktree`를 다시 호출하지 않고, 같은 워크트리 안에서 `--checkout`으로 canonical 브랜치를 맞추도록 안내한다. 어떤 경우에도 자동 브랜치 전환을 만들지 않는다(주 워킹트리는 예약 영역).
+- 근거: `EnterWorktree`는 이미 워크트리 세션이면 새 워크트리 생성을 거부한다. remote-control on-demand 세션의 브랜치명과 baseRef는 공식 문서가 확정하지 않으므로 내부 동작에 의존하지 않는다. 격리 주체(remote-control, EnterWorktree, 수동 `git worktree add`)와 무관하게 동작한다.
+- 시점: 2026-08-26, v2.8.0 (6dd8f70)
+- 재론: 없음.
+
+<a id="d-28"></a>
+### D-28 kickoff은 EnterWorktree 브랜치를 리네이밍하지 않는다
+
+- 결정: `parseWorkBranch`가 `worktree-<type>+<slug>` 형태(EnterWorktree 실측)를 직접 파싱한다. kickoff은 canonical `<type>/<slug>`로 리네이밍하지 않는다. `EnterWorktree` 실패는 보고하고 멈추며 우회 생성을 하지 않는다. raw 경로는 계속 `docs/raw/<type>/<slug>`로 파생된다.
+- 근거: 실측 결과 `EnterWorktree({name:"feature/foo-bar"})`가 만드는 브랜치는 `worktree-feature+foo-bar`다(`worktree-` prefix, `/`→`+`). 리네이밍은 불필요한 churn이다.
+- 시점: 2026-08-11, v2.3.0
+- 재론: Claude Code의 EnterWorktree 브랜치 명명 규칙이 바뀌면.
+
+---
+
+## 5. 세션 UX
+
+<a id="d-29"></a>
+### D-29 단계 핸드오프와 대기는 AskUserQuestion으로 턴을 끝낸다
+
+- 결정: next-feature, kickoff, prd-helper, adr-helper, feature-develop, make-pr 여섯 스킬은 핸드오프·대기를 산문 "완료" 보고가 아니라 `AskUserQuestion`으로 끝낸다. carve-out은 둘뿐이다. 서브에이전트 결과 대기 같은 기계 대기는 Working으로 둔다. one-shot 등 무인 구간은 제외하고, one-shot SKILL에 "하위 핸드오프 질문을 정지로 오인하지 말라"는 방어선을 둔다(wedge 방지). v2.12.0부터 prd/adr의 통합 사전 승인 질문이 구현 진입 질문을 겸하므로, 사용자가 "사전 승인만"을 고르면 전환만 기록하고 산문으로 끝내는 것이 정답이다(방금 멈춤을 골랐으니 다시 묻지 않는다).
+- 근거: FleetView의 상태(`working`/`done`/`blocked`)는 Claude Code가 턴 마지막 메시지를 자동 분류하며 하네스는 쓸 수 없다. Needs input을 만드는 유일한 지원 레버가 턴을 AskUserQuestion으로 끝내는 것이다. 산문 완료로 끝내면 Done으로 분류되어 알림이 안 온다. 알림 보완으로 `Notification` 훅이 터미널 벨을 울린다(`notify.mjs`, `.harness.json` 게이트, fail-open). 벨 문자는 소스에 raw로 박히지 않게 이스케이프하고 테스트가 소스의 제어바이트 부재를 봉인한다.
+- 시점: 2026-08-24, v2.5.0
+- 재론: 핸드오프를 텍스트로 끝내자는 안은 이 규약과 충돌해 기각했다(session-bottleneck P3). Claude Code가 상태 신호를 지원하는 공식 API를 열면.
+
+<a id="d-30"></a>
+### D-30 세션 제목은 세션 시작 스킬만 설정하고 단계 스킬은 건드리지 않는다
+
+- 결정: `next-feature`, `kickoff`(작업명 slug), `one-shot`만 FleetView 세션 제목을 설정한다. `prd-helper`, `adr-helper`, `feature-develop`, `commit-protocol`, `make-pr`은 제목을 바꾸지 않고 결과에 `[스킬명]` prefix만 붙인다. 제목에는 프로젝트 약어 prefix를 붙이지 않는다. `make-pr`의 제목 덮어쓰기를 다시 넣지 않는다.
+- 근거: `make-pr`만 혼자 제목을 덮어써 kickoff이 심은 작업명을 마지막 단계에서 지웠다. 워크트리에서는 git 루트가 워크트리 폴더라 약어가 엉뚱하게 계산되었고 agents 디렉터리 정렬과도 중복이었다.
+- 시점: 약어 prefix 제거 2026-07-31, `make-pr` 덮어쓰기 제거 2026-08-04. 버전 미상.
+- 재론: 없음. Claude 어댑터 전용이라 다른 표면과의 parity 문제는 없다.
+
+---
+
+## 6. 지식 계층
+
+네 결정은 v2.11.0(2026-10-22, c0f9335) 설계에서 사용자가 직접 골랐다. 설계 계약은 구현 때 쓴 비공개 명세에 있다. 후속 작업에서 이 결정들을 다시 묻지 않는다.
+
+<a id="d-31"></a>
+### D-31 지식 항목 ID는 날짜+slug
+
+- 결정: `G-YYMMDD-slug`, `INV-YYMMDD-slug` 형식을 쓰고 renumber 장치를 두지 않는다.
+- 근거: 번호 체계는 병렬 브랜치에서 충돌하고 재번호 장치가 따라붙는다. 날짜+slug는 충돌이 없다.
+- 시점: 2026-10-22, v2.11.0
+- 재론: 없음.
+
+<a id="d-32"></a>
+### D-32 소급 부트스트랩은 전체판
+
+- 결정: 기존 소비 프로젝트의 소급 도입은 plan→배치→finalize 전체 흐름(base_commit, plan_hash, 재개, 커버리지)으로 제공한다. 경량판으로 줄이지 않는다.
+- 근거: 이미 진행된 소비 프로젝트도 지식 계층을 쓸 수 있어야 하고, 중단과 재개가 안전해야 한다.
+- 시점: 2026-10-22, v2.11.0
+- 재론: 없음.
+
+<a id="d-33"></a>
+### D-33 작업 단위의 KNOWLEDGE 기록 누락은 warning이지 하드 게이트가 아니다
+
+- 결정: 단위 종료 시 KNOWLEDGE 기록이 빠져도 warning과 `make-pr` 단계의 확인으로 다룬다. 하드 게이트로 올리지 않는다. 지식 계층은 `docs/knowledge/index.md`의 `lph-knowledge: 1` 마커로 옵트인한다(버전 범프만으로 소비자가 깨지지 않는다).
+- 근거: D-23(의미 판정은 모델 재량)과 D-22(체크박스형 게이트 금지)의 연장이다.
+- 시점: 2026-10-22, v2.11.0
+- 재론: 없음.
+
+<a id="d-34"></a>
+### D-34 v2.11.0 범위는 gotchas, invariants, 부트스트랩. AGENTS drift 검사는 제외
+
+- 결정: AGENTS 문서와 지식 항목 간의 drift 검사는 이번 범위에 넣지 않았고 다음 버전(v2.12 후보)으로 미뤘다. 지식 brief는 경로 기준으로 소량만 주입하고 코드 수정 직전에 쓴다.
+- 근거: 한 번에 키우지 않기 위한 범위 확정이다. 불변식은 "주기 추출"이 아니라 1회 일괄 증류 뒤 PR마다 갱신하는 외부 사례를 참고하되, 주기 추출은 새로 설계한 부분이다.
+- 시점: 2026-10-22, v2.11.0
+- 재론: drift 검사는 후속 버전에서 별도 결정으로. 반복 gotcha의 승격 사다리(T5)는 소비자 데이터가 쌓인 뒤.
+
+---
+
+## 7. 위키
+
+<a id="d-35"></a>
+### D-35 위키는 area 시간순 계보와 현재 포인터
+
+- 결정: 위키를 기능 평면 나열에서 area별 시간순 계보로 설계한다. 용어는 `area`다(`surface`는 UI·어댑터·질문 transport·`requiredSurfaces`에서 이미 쓰여 충돌하므로 배제). area는 `prd.md`/`bugfix.md` frontmatter에 콤마 구분 리스트로 둔다(`state.md`와 `adr.md`에는 미러링하지 않는다). 다중 area를 허용한다. 위키 줄의 날짜는 raw frontmatter date에서 파생하고 date-parity를 hard로 강제한다. 첫 링크는 prd-helper(PRD review 시), `_(현재)_`·`_(superseded by …)_` 큐레이션은 통합·커밋 시점이다(2-touch). area 게이트는 소비자 모드에서만 동작하며 선언된 줄만 대상이라 레거시를 깨지 않는다.
+- 근거: 한 기능의 구축→변경→고도화→현재를 위키 한 장에서 파악하기 위해서다. 미러링은 원장 순수성을 해치고 PRD 단계 편집 가드와 데드락을 일으킨다.
+- 시점: 2026-07-06 (28cddeb), 2-touch 정본화 후속 ab0f339
+- 재론: 없음.
+
+<a id="d-36"></a>
+### D-36 위키 section 축은 옵트인, 두 번째 섹션부터 파일 분리
+
+- 결정: 계층은 `## 섹션 > ### 영역 > 시간순 bullet`이다. 섹션은 `prd.md`/`bugfix.md` frontmatter `section:`의 단일 값이며 옵트인이다. 선언된 섹션이 1개 이하면 `index.md` 한 장이고, 2개 이상이면 각 섹션이 `docs/wiki/<섹션>.md`로 자동 분리되고 `index.md`는 링크 허브가 된다. 분리는 `harness:ingest`가 원자적이고 멱등으로 수행하며 라벨(`_(현재)_` 등)을 보존한다. 운영 버킷(area·section 없는 bugfix·chore)은 `index.md`에 남는다.
+- 근거: 웹앱이 여러 페이지로 커지면 한 장이 부족하다. 결정적 파일 분리는 도구가, "어느 섹션인가"는 모델 재량이다.
+- 시점: 2026-07-07
+- 재론: 없음.
+
+<a id="d-37"></a>
+### D-37 area rename·merge·재분류 도구는 비대해질 때까지 유보
+
+- 결정: ingest는 기존 area 링크, 새 area 생성, 날짜 reconcile만 한다. area rename·merge·split·재분류는 아직 만들지 않는다.
+- 근거: area가 적은 지금은 조기 최적화다. 재분류는 수작업이지만 `assertAreaGrouping`이 잔존을 사후 강제한다.
+- 시점: 2026-07-07
+- 재론: 비대 신호(한 area에 unit 누적, 오타 fork 목격)가 오면 경량한 순서로 대응한다. ① `harness:check`의 area health nudge WARNING → ② 읽기 전용 `area-review` 제안 스킬 → ③ `harness:ingest --rename/--merge` 1급 연산. 3은 위키 파괴적 재작성이라 신중히.
+
+---
+
+## 8. 리뷰·가이드·토큰
+
+<a id="d-38"></a>
+### D-38 `code-review-guideline.md`는 탐지 렌즈 중심, 단일 출처, 발췌 로딩
+
+- 결정: 가이드(`harness/guides/code-review-guideline.md`)는 "구현 때 어떻게 짓나"가 아니라 "리뷰어가 diff에서 무엇을 잡아야 하나"를 탐지 렌즈(§0 코어 원칙과 R1–R7 근본 실패 계층, 표면별 섹션)로 정리한다. 전체를 로드하지 않고 architect가 해당 섹션만 골라 브리핑에 발췌한다. 코퍼스 갱신 때는 파일 안에 기록한 high-water mark(pokequiz-hub #127, cross-wars #75) 이후 PR만 확인한다. Codex 리뷰 봇 로그인명은 `[bot]` 접미사를 포함해야 조회된다. 제어문자 예시가 든 파일은 쓴 뒤 raw NUL 바이트를 스캔한다(Write 도구가 `\u0000` 이스케이프를 실제 NUL로 쓰는 함정이 재현됨).
+- 근거: 264건(최초), 391건(재클러스터), 444건(v2.7.0)의 Codex 리뷰 코멘트를 클러스터링해 얻은 결과다. 비평 단계가 미커버 P1을 잡아냈다.
+- 시점: 2026-08-04 최초(5cd158c), 2026-08-11 v2.3.0 재정립, 2026-08-26 v2.7.0 갱신(0969714)
+- 재론: 없음.
+
+<a id="d-39"></a>
+### D-39 리뷰 지적은 결함 클래스로 사고하고 allowlist로 닫는다
+
+- 결정: 리뷰나 버그 지적을 받으면 지적된 값·줄만 고치지 않고, 그 지적이 드러낸 결함 클래스의 입력 공간 전체를 닫는다. "이 문자도 막으세요"류 열거형 지적은 관문이 blocklist라는 신호이므로 allowlist(안전집합만 허용)나 최종 산출물 기준 완전성으로 뒤집는다. 봉인 테스트는 지적된 입력만이 아니라 같은 클래스의 경계와 조합까지 덮는다. "지적 1건에 전 파일 grep" 같은 기계 매칭을 처방으로 삼지 않는다. 클래스를 논리적으로 사고하는 것이 처방이다.
+- 근거: 한 PR에서 같은 클래스로 10~15건이 반복 지적되며 땜빵이 재리뷰를 N연속 재발시켰다(경로 식별자 blocklist 15건 이상, 라벨 문자열 합성 9건). 재리뷰마다 리뷰어 토큰이 소모된다. 사용자가 "grep은 토큰만 먹는 헛짓"이라고 명확히 교정했다.
+- 시점: 2026-08-26, v2.7.0. code-review-guideline §0 렌즈 3·§10과 3개 반영 스킬의 "클래스 전체 닫기"가 정본이다.
+- 재론: 없음.
+
+<a id="d-40"></a>
+### D-40 원본 참고 프로젝트에서는 보편 가치만 추출하고 도메인·스택 이름을 누수시키지 않는다
+
+- 결정: 하네스 본문에 원본 프로젝트의 도메인·스택 이름을 쓰지 않는다. 다만 Claude Code 런타임 기능명(`Agent`, `Workflow`, ultracode, `AskUserQuestion`, `/team`)은 누수가 아니다.
+- 근거: 하네스는 한 에디터 프로젝트의 하네스에서 보편 요소만 떼어 일반화한 것이다. 2026-06에 `feature-develop.md`의 원본 프로젝트 직접 언급을 누수로 제거한 전례가 있다. 런타임 기능은 `## Claude Code` 섹션에 쓰는 것이 본분이다.
+- 시점: 2026-06
+- 재론: 없음.
+
+<a id="d-41"></a>
+### D-41 토큰 효율 편집의 경계선과 gate 출력 압축
+
+- 결정: ① 포인터로 줄여도 안전한 것은 같은 컨텍스트의 중복뿐이다. 역할 서브에이전트(별도 컨텍스트), 독립 진입점(next-feature는 prd-helper를 로드하지 않는다), background 스킬 실행(session-start 미로드), curation actor는 인라인 최소치를 유지한다. ② 역할 정의와 프로토콜의 중복은 의도된 자기 완결이므로 제거하지 않고, 대신 `harness:check`에서 필드 parity·drift를 린트한다. ③ `gate.mjs`는 성공한 단계를 `<step> ok` 한 줄로 압축하고 실패한 단계만 전문을 출력한다(`HARNESS_GATE_VERBOSE=1`로 해제). 프로세스는 `process.exit` 대신 `process.exitCode`로 자연 종료한다.
+- 근거: 감사 결과 `make-pr`이 스킬별 토큰 1위였고 원인은 지침 로딩과 gate 전체 출력 판정이었다. `process.exit`는 stdio가 flush되지 않아 실패 덤프가 잘릴 수 있다.
+- 시점: 2026-07-25 감사(1차 반영), 2026-08-04 gate 압축 (0675179)
+- 재론: 없음. 당시 함께 정한 "Claude 어댑터 base와 Codex 어댑터 일치" parity 규약은 `.codex/` 대칭용이었고 `.codex/` 제거(D-02)로 대상이 사라졌다.
+
+<a id="d-47"></a>
+### D-47 주석 컨벤션은 보편 가이드만 플러그인에 두고 레포 특화는 위임
+
+- 결정: `harness/guides/comment-convention.md`는 보편 규칙만 담는다. 이슈 표기법, 정본 경로, 베이스 스타일 가이드는 레포 규칙에 위임하고 레포 규칙이 없으면 최다 관례를 따른다. feature-develop Phase 2·3.7과 code-review-guideline이 이 가이드를 참조한다.
+- 근거: 레포 특화 규칙을 플러그인에 넣으면 소비 레포마다 충돌한다. 출처 문서에서 고유명사를 제거해 보편화했다.
+- 시점: 2026-08-24, v2.5.0
+- 재론: 없음.
+
+---
+
+## 9. 작업 방식
+
+<a id="d-42"></a>
+### D-42 토큰은 유한하다. 위임 fan-out은 크기가 정당화할 때만
+
+- 결정: 작업 착수 전에 서브에이전트와 Workflow를 줄줄이 띄울 크기인지 먼저 판정한다. 명백히 작으면 메인이 직접, 명백히 크면 fan-out, 모호하면 사용자에게 확인한다. 사소한 bugfix·chore·국소 수정·단순 문서는 메인이 직접 한다. ultracode가 켜져 있어도 이 규율은 유지한다(철저함은 fan-out 폭이 아니라 판단의 깊이로). 하네스 설계에도 같은 "위임 비용 게이트"를 단계별 산문 규율로 심는다(하드 게이트 아님). 위임 프롬프트에는 결정·수용 기준·파일 경로·계약을 담은 브리핑을 주입해 재탐색을 줄인다.
+- 근거: 서브에이전트 fan-out이 토큰 사용량의 몸통이다. 각자 격리 컨텍스트에서 파일과 코드를 다시 읽는다. 과잉 절약도 실패이므로 명백한 경우까지 묻는 질문 폭탄은 피한다. 컨텍스트 공유는 런타임 기능이라 하네스는 재탐색 최소화 규율까지만 할 수 있다.
+- 시점: 2026-07-25. 실세션 분석(2026-12-16)이 같은 방향을 재확인해 fan-out 기본 레일 문구를 원칙에 맞췄다(v2.12.0).
+- 재론: fan-out을 기계로 강제하는 훅·grant는 사용자가 고른 ultracode 모드를 덮어쓰고 승인 원장의 의미를 흐려 기각했다.
+
+<a id="d-43"></a>
+### D-43 이 저장소를 고칠 때는 main 직행, 하네스 스킬을 소비하지 않는다
+
+- 결정: 이 저장소 자체를 수정할 때는 main에서 바로 작업하고 직접 push한다. 사용자가 명시적으로 요청하지 않는 한 브랜치와 PR을 만들지 않는다. next-feature, kickoff, prd-helper, adr-helper, feature-develop, make-pr, commit-protocol, wiki-ingest 같은 스킬은 실행 대상이 아니라 편집 대상인 정의다. 자기 수정을 위해 `docs/raw`, `docs/wiki`, PRD, ADR, 승인 frontmatter, `state.md`를 만들지 않는다. provider 모드 검증(`harness:check`, `lint`, `build`, `test:run`)은 돌린다.
+- 근거: 이 저장소는 하네스를 정의하는 provider이지 소비 프로젝트가 아니다. 세션마다 PR을 만들거나 스킬을 쓰려는 일이 반복되어 지침을 반복해서 줘야 했다. `AGENTS.md`의 Project Boundary와 루트 `CLAUDE.md` 최상단에 명문화했다.
+- 시점: 2026-07-30 (38d5cff)
+- 재론: 사용자가 명시적으로 PR을 요청할 때만 예외. 이 `docs/provider/` 문서도 같은 규칙으로 갱신한다.
+
+<a id="d-44"></a>
+### D-44 공용 표면을 바꾸는 커밋은 CHANGELOG 항목이 필수
+
+- 결정: 공용 하네스 표면(`harness/`, `scripts/harness/`, `commands/`, `agents/`, `skills/`, `hooks/`, `.claude-plugin/`)을 바꾸는 커밋은 `CHANGELOG.md` 맨 위에 항목(변경과 소비자 조치)을 추가한다. provider pre-commit의 `verify-changelog`가 이를 강제한다. 소비자 조치는 `(없음)`, `(배선)`(`lph-init` 재실행), `(산출물)`(수동) 중 하나로 `harness/reconcile.md`에 기록한다.
+- 근거: 소비 프로젝트가 업데이트 때 정책 변화를 놓치지 않도록 하는 단계 강제다. 소비자용 sync 게이트는 폐기되었지만(D-11) provider 쪽 검증은 남겼다.
+- 시점: 2026-07-06 (28cddeb) 도입. 대상 표면 목록은 플러그인 전환(v2.0.0) 이후 현재 구조로 바뀌었다.
+- 재론: 없음.
+
+<a id="d-45"></a>
+### D-45 하네스 어댑터의 GitHub 접근은 gh CLI 우선, MCP 폴백
+
+- 결정: 하네스 스킬과 프로토콜은 GitHub 조회·쓰기를 `gh` CLI 우선으로 정의하고 MCP를 폴백으로 둔다. 어댑터에는 특정 계정 확인이나 환경변수 우회(`env -u GITHUB_TOKEN`)를 하드코딩하지 않는다. 정본(`harness/protocols/*`)은 런타임 불가지론으로 유지한다.
+- 근거: MCP는 필드 투영이 안 돼 대량 조회에서 토큰이 과다 소모된다. gh는 `--jq`/`--json`으로 서버 측 투영을 한다. 어댑터는 이식성을 위해 계정 가드 없이 쓴다.
+- 시점: 2026-08-01
+- 재론: 없음.
+
+<a id="d-46"></a>
+### D-46 번들한 PR 워크플로 스킬은 중립화한다
+
+- 결정: 개인 프로필에서 이관한 PR 워크플로 스킬(merge-and-clean, pr-codex-once/loop, pr-self-loop)에는 계정 하드코딩, 개인 호칭, 환경변수 우회를 두지 않는다.
+- 근거: 플러그인으로 배포되는 공용 스킬이기 때문이다.
+- 시점: 2026-08-08, v2.1.0 (c93a15d)
+- 재론: 없음.
+
+---
+
+## 연구 기록으로 기각한 안
+
+결정 레지스트리는 아니지만, 다시 제안될 가능성이 높은 안은 기각 사유를 연구 기록에 모아 두었다.
+
+- 레이더 후보 9건(전부 보류)과 탈락 T6: [radar-triage](research/2026-11-27-radar-triage.md)
+- 실세션 병목 분석의 채택안 7건(v2.12.0)과 탈락 P3 및 잘라낸 하위 항목: [session-bottleneck](research/2026-12-16-session-bottleneck.md)

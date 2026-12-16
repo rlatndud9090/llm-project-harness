@@ -29,7 +29,9 @@
    이 작업 단위의 현재 단계·승인 여부의 단일 진실원이다. 그다음 필요한 만큼 `prd.md`,
    `adr.md`, `notes.md`를 읽는다.
 7. 새 세션/새 에이전트로 이어받을 때는 `state.md`의 `stage`에서 재개한다. 채팅 히스토리나
-   추측으로 승인 여부를 판단하지 않는다. 승인 이벤트가 없으면 아직 미승인이다.
+   추측으로 승인 여부를 판단하지 않는다. 승인 이벤트가 없으면 아직 미승인이다. 작업 단위가 끝나면
+   (머지·정리 후) 다음 단위는 새 세션 또는 `/clear` 뒤 `/lph:next-feature`로 시작하길 권한다 — 같은
+   세션에 이어 가면 컨텍스트·캐시 비용이 쌓이고, 진행 상태는 `state.md`와 `docs/wiki`가 이어받는다(권고일 뿐 막지 않는다).
 8. 브랜치가 `main`이면 wiki index에서 현재 요청과 관련된 raw link만 따라간다.
 9. product/architecture 결정을 하기 전에는 반드시 관련 PRD/ADR을 읽는다.
 10. `docs/knowledge/bootstrap.md`가 있고 frontmatter `status: in-progress`이면(파일 확인만, 그 외엔 0줄)

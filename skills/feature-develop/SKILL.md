@@ -58,13 +58,16 @@ ClaudeCode에서는 role 체인을 자기 도구로 실행한다(공용 절차�
 | 상호작용(오케스트레이터, 메인 루프) | 전제조건·계획 합의·인간 승인 게이트·커밋 검토/실행 | `AskUserQuestion`, `Skill`, `Bash`(git) |
 | 자율 fan-out | 구현 ‖ 테스트 ‖ 검증 병렬 실행과 적대적 검증 | `Agent` 서브에이전트 또는 native `Workflow`(ultracode) |
 
-- 독립적인 `domain-engineer`/`ui-engineer`/`test-engineer` 작업은 한 메시지에서 `Agent`
-  서브에이전트로 동시에 띄우는 것이 기본 레일이다.
+- Phase 0.5에서 fan-out이 정당화된 경우에만, 독립적인 `domain-engineer`/`ui-engineer`/`test-engineer`
+  작업을 한 메시지에서 `Agent` 서브에이전트로 동시에 띄운다. 그 밖에는 메인이 role 체인을 순차로
+  직접 수행한다.
 - 태스크가 많거나 구현→테스트→검증을 태스크별 파이프라인으로 조율하려면 native
-  `Workflow`(ultracode)로 동적 fan-out 한다(선택 가속기).
+  `Workflow`(ultracode)로 동적 fan-out 한다(초기 빌드용 선택 가속기 — 피드백 라운드에는 원칙적으로
+  쓰지 않는다. 예외는 프로토콜 Phase 0.6 "빌드 중 피드백 처리").
+- 테스트·서버 같은 장시간 명령은 프로토콜 Phase 3 "장시간 명령 규약"을 따른다.
 - 사용자의 제품 판단이 필요한 결정은 숨기지 말고 (메인 루프에서) `AskUserQuestion`으로 묻는다.
 - 구조가 복잡하거나 교차 조율이 필요하면 `/team`으로도 가속할 수 있다(선택).
-- 기본 실행 레일은 위 role 체인이고 `Workflow`(ultracode)·`$ralplan`·`$ralph`·`/team`은
+- 기본 실행 레일은 위 role 체인(메인이 순차 수행)이고 `Workflow`(ultracode)·`$ralplan`·`$ralph`·`/team`은
   선택적 가속기다. 부재를 이유로 구현을 멈추지 않는다.
 
 ### 승인 가드 훅 (선택, 런타임 차단)
@@ -125,6 +128,7 @@ const VERIFY_VERDICT = {
 }
 
 // plan.md에서 파싱한 태스크 목록을 args로 받는다: [{id, agentType, prompt}, ...]
+// prompt에는 plan.md/notes에서 발췌한 결정·수용 기준·파일 경로·인터페이스를 넣는다(재탐색 금지).
 // 부분 재실행이면 변경된 태스크만 넣는다.
 const results = await pipeline(
   args.tasks,

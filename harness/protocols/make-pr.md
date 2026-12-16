@@ -36,9 +36,19 @@
    개정이 없으면 재판독하지 않는다(같은 세션에서 빌드까지 마치고 넘어온 경우가 그렇다).
 3. 구현과 검증이 실제로 끝났는지 확인한다. 미완이면 `feature-develop`로 되돌린다.
 
+## Phase 0.4: base fetch (확정 전, 비파괴)
+
+`<remote>`는 작업 브랜치가 push될 원격(보통 `origin`), `<base>`는 PR의 base 브랜치다. 여기서는
+원격 base를 받아 오기만 한다 — 이 시점엔 구현이 대개 미커밋이라 merge하면 dirty tree와 부딪히므로
+합치기는 커밋 뒤 Phase 3.5에서 한다.
+
+```sh
+git fetch <remote> <base>
+```
+
 ## Phase 0.5: 변경 파일 지식 조회 (`knowledge` 마커가 있을 때만)
 
-최종 확정 **전에** diff 파일(`git diff --name-only <base>...HEAD`)로
+최종 확정 **전에** diff 파일(`git diff --name-only <remote>/<base>...HEAD`)로
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --paths <파일…>`을 실행해 이 변경이 건드리는
 기존 gotcha·불변식을 확인한다(위반이 보이면 확정 전에 고친다). `docs/knowledge/index.md`에 `lph-knowledge: 1`이
 없으면 건너뛴다. 전체 카탈로그는 로드하지 않는다. 조회는 정보일 뿐 게이트가 아니다.
@@ -109,6 +119,28 @@ gate는 성공한 스텝의 출력을 `<step> ok` 요약으로 줄이고 실패�
 trailer, HEREDOC). 정본 `commit-protocol.md`는 이 컨텍스트에 아직 로드돼 있지 않을 때만
 읽는다 — 이미 읽었으면 재판독하지 않는다. 이 커밋이 작업 단위를 마무리하는 커밋이며, 최종 확정된 PRD/ADR status
 변경을 함께 담는다. 구현 중 브랜치에 남긴 중간 커밋이 있어도 무방하다.
+
+## Phase 3.5: base 동기화 (커밋 뒤, push 전)
+
+병렬 단위가 먼저 머지됐을 수 있으니 push 전에 base를 작업 브랜치에 합친다(PR은 squash 머지라
+merge 커밋이 남아도 된다; rebase·force-push는 하지 않는다). Phase 3 커밋 직후라 작업 트리가 깨끗해야
+한다 — `git status --porcelain`이 비어 있지 않으면 merge하지 않고 남은 변경부터 `commit-protocol`로
+커밋한다(merge 충돌 뒤 `--abort`가 미커밋 변경을 복원하지 못할 수 있어서다).
+
+```sh
+git status --porcelain            # 비어 있어야 한다
+git fetch <remote> <base>
+git merge --no-edit <remote>/<base>
+```
+
+- 이미 최신이면(`Already up to date`) 그대로 Phase 4로 간다.
+- 충돌이 생성 산출물(`docs/wiki/**` 등 하네스 생성기가 쓰는 파일)뿐이면 손으로 병합하지 않는다 —
+  base 쪽을 받은 뒤 생성기(`harness:ingest -- docs/raw/<type>/<slug>`)를 다시 돌려 해소하고 merge
+  커밋을 마친다.
+- 코드·문서 본문 충돌이 있으면 `git merge --abort`로 되돌리고(커밋된 상태라 안전하다) 충돌 파일
+  목록을 보고한 뒤 멈춘다.
+- merge로 base 변경이 실제로 들어왔으면 Phase 2의 `harness:gate`를 다시 신선하게 돌린 뒤 push한다.
+  실패하면 고쳐서 커밋하고 다시 판정한다.
 
 ## Phase 4: Push와 PR 생성
 

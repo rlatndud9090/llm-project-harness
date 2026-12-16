@@ -136,6 +136,8 @@ PR 리뷰가 clean이고 `harness:gate`가 green이면 **여기서 정지하고 
 
 - 어느 단계든 게이트가 red거나(`harness:check`/`harness:gate` 실패), 구현이 막히거나, 리뷰
   반영에 실패한다.
+- 장시간 명령이 타임아웃으로 2회 실패하거나, 네트워크/API 오류로 끝난 태스크가 1회 재실행 뒤에도
+  실패한다(`feature-develop.md` Phase 3 "장시간 명령 규약").
 - 제품 방향이 실제로 갈리는 결정, 사용자가 골라야 할 트레이드오프, PRD/ADR 요구·결정을
   뒤집는 개정이 필요해진다(one-shot 대상이 아니었다는 신호).
 - kickoff이 브랜치를 자동 전환할 수 없는 상황(워크트리 격리 vs checkout 선택)이다.

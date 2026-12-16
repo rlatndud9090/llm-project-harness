@@ -119,6 +119,13 @@ gh pr merge <N> --repo <O>/<R> --squash [--subject '<...>'] [--body '<...>']
 
 ### 4. 정리(로컬/원격) + base 최신화 — 배치 2블록
 
+**진입 직전: 워크트리 격리부터 벗어난다(1차 절차).** 세션이 linked worktree(대개 `<head>`의 worktree)에
+격리돼 있으면 블록 A·B 전에 먼저 `ExitWorktree(action: "keep")`로 격리를 벗어난다 — 격리된 채로
+`git -C <main-wt>`를 실행하면 격리 가드에 거부되고, 세션이 점유한 worktree는 lock으로 remove도 막힌다
+(`keep`이어야 블록 B가 안전 게이트를 거쳐 직접 지운다). 1~3단계(조회·머지)는 worktree 안에서 해도 된다.
+ExitWorktree로 벗어날 수 없는 세션이면 멈추고 사용자에게 알린다. **격리 가드를 `node`
+`child_process`·별도 스크립트·셸 래핑 등으로 우회하지 않는다.**
+
 > **round-trip·출력 최소화:** git을 개별 명령으로 흩뿌리지 않고 **두 블록**으로 묶어 각각 한 번에 실행한다.
 > 모든 git은 `git -C <main-wt> …`(에이전트 cwd가 삭제 대상 worktree 안이거나 콜마다 리셋돼도 안전).
 > **블록 A는 read-only 게이트**(에이전트가 결과 보고 판단), **블록 B는 파괴적 정리+최신화**(A에서 안전 확정 후).
@@ -182,9 +189,9 @@ else                                                         # base가 아닌 �
   echo "MAIN_WT_DEV_BRANCH=$MWB (개발자 예약 — checkout 안 함, base는 5)에서 ref ff)"; MW_ON_BASE=0
 fi
 # 2) worktree 정리(--force 금지; dirty는 A에서 이미 게이트; 공백경로 안전). remove 실패는 비치명.
-#    ⚠️ 현재 세션(에이전트)이 그 worktree 안에서 실행 중이면 lock으로 remove가 막힌다("cannot remove a
-#    locked working tree" / 로컬 head 삭제도 "used by worktree"로 막힘). 이 경우 도구별 워크트리 이탈
-#    (ClaudeCode는 ExitWorktree)로 먼저 그 worktree를 벗어난 뒤 remove·branch -D를 재시도한다.
+#    ⚠️ 4단계 진입 직전 ExitWorktree(keep)를 건너뛰어 세션이 아직 그 worktree를 점유하면 lock으로 remove가
+#    막힌다("cannot remove a locked working tree" / 로컬 head 삭제도 "used by worktree"). 그때는 지금
+#    ExitWorktree로 벗어난 뒤 remove·branch -D를 재시도한다.
 WT="$(G worktree list --porcelain | awk -v b="refs/heads/$HEAD" '/^worktree /{p=$0;sub(/^worktree /,"",p)} /^branch /{if($2==b)print p}')"
 if [ -n "$WT" ]; then G worktree remove "$WT" && echo "WT_REMOVED=$WT" || echo "WT_REMOVE_FAILED=$WT (잠금? 세션이 점유 중이면 워크트리 이탈 후 재시도)"; else echo "WT=none"; fi
 # 3) 로컬 head 삭제(0단계 가드 통과 상태)
@@ -217,7 +224,8 @@ fi
 ### 5. 완료 보고 (Output Contract)
 - **정상 완료 시:** ① 머지한 PR 링크·번호, base←head, squash 여부 · ② 머지 커밋 `sha` · ③ 정리 결과(삭제한
   로컬 브랜치 / 원격 브랜치[확인삭제 · auto-delete · fork 스킵 · **스냅샷 이후 이동으로 보류(REMOTE_SKIP)** · 삭제실패(사유)] / 제거한 worktree 경로 / 기록한 head tip SHA) ·
-  ④ base 최신화 결과(main-wt가 base면 제자리 ff 반영·현재 HEAD; **base가 아닌 개발자 브랜치면 ref ff로 로컬 base만 올리고 main-wt 브랜치·미커밋 변경은 보존**) · ⑤ 스킵·경고가 있었으면 사유(main-wt는 개발자 예약이라 checkout 생략·워크트리 lock 이탈 등 포함). (블록 A/B의 에코 라인이 그대로 보고 근거.)
+  ④ base 최신화 결과(main-wt가 base면 제자리 ff 반영·현재 HEAD; **base가 아닌 개발자 브랜치면 ref ff로 로컬 base만 올리고 main-wt 브랜치·미커밋 변경은 보존**) · ⑤ 스킵·경고가 있었으면 사유(main-wt는 개발자 예약이라 checkout 생략·워크트리 lock 이탈 등 포함). (블록 A/B의 에코 라인이 그대로 보고 근거.) ·
+  ⑥ (레포 루트에 `.harness.json`이 있을 때만) 끝맺음 1줄: "다음 단위는 새 세션 또는 `/clear` 뒤 `/lph:next-feature`로 시작하세요 — 상태는 `state.md`와 wiki가 이어받습니다"(근거 `harness/protocols/session-start.md` 절차 7).
 - **중단/미머지로 끝난 경우:** 식별된 PR(또는 "미특정") + 중단 사유(미머지/충돌/mergeable 미확정/dirty/base
   미반영 커밋/판정 불가/인증/권한) + 다음 필요 조치. 정상 완료 항목(①~④)은 "해당 없음"으로 명확히.
 
@@ -251,7 +259,7 @@ fi
   **좋음:** fail-**closed** — 로컬은 rev-parse 일치 또는 rev-list(성공&빈값)만 통과·판정불가는 ABORT, 원격은 `ls-remote` tip==`<merged_head_sha>`일 때만 삭제, `IS_FORK`는 필수 치환 플레이스홀더.
 - **나쁨:** 개발자가 쓰는 main-wt를 무조건 `checkout <base>`로 전환하거나 head를 비우려 든다 → 개발자 브랜치·미커밋 변경이 튕겨 작업이 깨진다.
   **좋음:** main-wt는 개발자 예약이라 절대 checkout하지 않는다(규칙 8). base 위면 제자리 ff-only, base가 아니면 `fetch <remote> <base>:<base>` ref ff로 로컬 base만 올린다. `<main-wt-branch>`가 head면 예상 밖 → 중단·확인. head 정리는 항상 별도 worktree에서.
-- **나쁨:** 에이전트 자신이 head worktree 안에서 실행 중인데 `worktree remove`가 lock으로 실패하자 정리 실패로 보고하고 멈춘다.
-  **좋음:** 세션이 그 worktree를 점유(lock)하면 먼저 워크트리를 벗어난 뒤(ExitWorktree 등) remove·branch -D를 재시도한다.
+- **나쁨:** 격리된 채로 블록 A·B를 실행해 `git -C <main-wt>`가 가드에 거부되자 `node` `child_process` 등으로 가드를 우회하거나, `worktree remove` lock 실패를 정리 실패로 보고하고 멈춘다.
+  **좋음:** 4단계 진입 직전 `ExitWorktree(action: "keep")`로 격리를 먼저 벗어나고 블록 A·B를 실행한다. 벗어날 수 없으면 우회하지 않고 사용자에게 알린다.
 - **나쁨:** 아무것도 안 했는데 "정리 완료" 보고.
   **좋음:** 블록 에코 라인 기준 실제 수행분만·스킵/중단 사유 명시.

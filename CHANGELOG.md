@@ -26,6 +26,34 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-17 v2.12.0 session-bottleneck-fixes
+
+**배경.** 소비 레포 실세션 기록을 분석한 결과, 체감 시간의 대부분은 사람과의 질문·검수 대화와 자리비움이었고
+하네스 안에 큰 레버는 없었다. 대신 원문으로 확인된 작은 낭비 7건을 문서·프롬프트 수준에서 고친다. 분석 전문은
+`docs/provider/research/2026-12-16-session-bottleneck.md`.
+
+**변경.**
+- **사전 승인 = 구현 진입.** prd-helper(ADR 불필요 경로)·adr-helper의 사전 승인 질문이 구현 진입까지 겸한다
+  (선택지: 사전 승인하고 바로 구현 / 사전 승인만 / 아직). 승인 뒤 따로 묻던 "feature-develop 들어갈까요"를 없앤다.
+  `approve.mjs`·transport·가드는 그대로다.
+- **새 UI 개념은 실데이터 첫 화면으로 방향 확인.** feature-develop Phase 2 서두. 승인 게이트가 아니며 비UI·국소
+  수정·one-shot은 건너뛴다. adr-helper 디자인 비교에 "정적 시안은 레이아웃 선택용" 1줄.
+- **리뷰 렌즈 7(제약의 입력 경로·형제 화면 단일출처, 레이아웃 불변).** code-review-guideline §0·부록 A, pr-self-loop
+  어댑터·템플릿 렌즈 focus. feature-develop Phase 0.6에 범위 복창·결함 지적 시 의도 확인, ui-verification에 직접
+  조작 확인.
+- **fan-out 기본값 정합.** prd/adr/feature-develop 어댑터가 서브에이전트 체인을 기본처럼 쓰던 문구를 위임 비용
+  원칙에 맞춘다(메인 작성 기본, 피드백 라운드는 메인 직접 수정, 3.7은 단위당 1회).
+- **make-pr base 동기화.** Phase 0.4에서 fetch, 커밋 뒤 push 전(Phase 3.5)에 base merge. 생성 산출물 충돌은
+  생성기 재실행, 본문 충돌은 abort 후 보고·중단, base가 들어왔으면 gate 재실행.
+- **merge-and-clean 순서 교정.** 4단계 전에 `ExitWorktree(keep)`를 1차 절차로 하고 가드 우회를 금지한다.
+  완료 보고와 session-start에 "다음 단위는 새 세션 또는 `/clear` 뒤 시작" 권고.
+- **장시간 명령 규약.** feature-develop Phase 3(반복 중 영향 범위만, 긴 명령은 백그라운드·타임아웃 2회면 실패
+  보고, 네트워크 오류 1회 재실행 후 보고), one-shot 정지 조건 1줄.
+- **provider 개선 이력 `docs/provider/` 신설(provider 전용, 배포 표면 아님).** `README.md`, `decisions.md`(결정
+  레지스트리), `research/`(분석 보고서). AGENTS.md·CLAUDE.md에 "변경 제안 전 decisions.md 확인" 포인터.
+
+**소비자 조치: 없음** (마켓플레이스 갱신으로 반영).
+
 ## 2026-10-22 v2.11.0 knowledge-layer
 
 **배경.** 하네스는 PRD/ADR/wiki로 "무엇을·왜 했나"를 쌓지만, 코드를 고칠 때 **반드시 지켜야 하는

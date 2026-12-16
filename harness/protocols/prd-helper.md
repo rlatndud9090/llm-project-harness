@@ -203,10 +203,10 @@ npm run harness:check
 `pre-approved` 전환은 사용자의 명시 사전 승인이 있을 때만, 오직 `harness:approve`로만 한다.
 
 1. 현재 런타임의 구조화 질문 도구(ClaudeCode는 `AskUserQuestion`)로, **대상 문서와 전환
-   상태를 명시해** 사전 승인을 요청한다. 예: "이 PRD를 pre-approved로 올려 구현에 들어갈까요?
-   (사전 승인 / 아직)". 이건 잠정 승인이며, 구현 결과를 보고 PRD를 개정할 수 있고 최종 확정은
-   `$make-pr`에서 다시 받는다는 점을 함께 알린다.
-2. 사용자가 분명히 사전 승인하면 **그 발화를 그대로 인용**해 실행한다.
+   상태를 명시해** 사전 승인을 요청한다. 예: "이 PRD를 pre-approved로 올릴까요? 구현까지 바로
+   시작할까요? (사전 승인하고 바로 구현 / 사전 승인만 / 아직)". 이건 잠정 승인이며, 구현 결과를 보고 PRD를
+   개정할 수 있고 최종 확정은 `$make-pr`에서 다시 받는다는 점을 함께 알린다.
+2. 사용자가 사전 승인 선택지 중 하나를 분명히 고르면 **그 발화를 그대로 인용**해 실행한다.
 
 ```sh
 npm run harness:approve -- --unit docs/raw/<type>/<slug> --quote "<사용자의 사전 승인 발화 verbatim>"
@@ -215,6 +215,10 @@ npm run harness:approve -- --unit docs/raw/<type>/<slug> --quote "<사용자의 
 `harness:approve`(기본 모드)가 status를 `pre-approved`로, `approval:` 근거와 `state.md`
 `PREAPPROVAL` 이벤트를 원자적으로 함께 기록한다(`--adr` 없이 PRD만 전환한다). 에이전트가 직접
 frontmatter status를 고치지 않는다.
+
+3. 전환 뒤 다음 동작은 고른 선택지를 따르고, 구현 진입을 **따로 다시 묻지 않는다**: "바로 구현"이면
+   곧바로 `feature-develop.md`로 넘어가고(Phase 0 게이트는 그대로 돈다), "사전 승인만"이면 전환만
+   기록하고 멈추며, "아직"이면 전환하지 않고 `review`로 둔 채 수정 요청을 받는다.
 
 **사전 승인으로 간주하지 않는 것(중요):** "이렇게 하려고 했어", "이거 작업해야 돼", "좋아
 보인다", 목표·범위·아이디어 설명, 인터뷰 질문에 대한 답 — 이 중 어느 것도 사전 승인이

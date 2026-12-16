@@ -78,14 +78,15 @@ const VERDICT_SCHEMA = {
 // ── CUSTOMIZE 2: diff 표면에 맞춘 렌즈(3~5개). 안 건드린 영역엔 렌즈 금지 ────
 // 렌즈 key는 code-review-guideline.md 부록 A와 정렬한다. 각 focus 끝에 담당 표면에 해당하는
 // §섹션 탐지 불릿을 발췌 주입한다(전체 로드 금지 — 로딩 규칙은 가이드 상단). 매핑(부록 A):
-//   correctness-core → §4,§5,§6 · contract-data → §3,§9,§2 · regression-consistency → §1,§2,§10
-//   · ui-i18n → §7,§8 · tests → §10(게이트가 무엇을 검증 안 하는지)
+//   correctness-core → §4,§5,§6,§0-7 · contract-data → §3,§9,§2 · regression-consistency → §1,§2,§10,§0-7
+//   · ui-i18n → §7,§8,§0-7 · tests → §10(게이트가 무엇을 검증 안 하는지)
 const LENSES = [
   {
     key: 'correctness-core',
     files: 'FILL/core/logic/files.ts',
     focus: `정확성·엣지·fail-soft 렌즈(가이드 §4 상태기계·오류분류, §5 영속·동시성, §6 비동기·타이머).
 산식·경계값·NaN/Infinity/0 나눗셈·부동소수 표기 누출·스펙 일치·예외 흡수·종결 상태 freeze·복원 왕복·경합(read-check-write).
+§0 렌즈 7(입력 경로): 도입·변경한 제약이 그 값에 닿는 모든 입력 경로(직접 입력·드래그·키보드·붙여넣기·복원/URL·모든 엔드포인트·import/배치)에 같은 단일 출처로 걸렸는지 열거해 대조.
 [여기에 §4/§5/§6에서 이 diff 표면에 맞는 탐지 불릿을 발췌 주입]`,
   },
   {
@@ -100,6 +101,7 @@ const LENSES = [
     files: 'FILL/adjacent/docs/*.ts',
     focus: `드리프트·회귀·전환 렌즈(가이드 §1 스펙·문서·라이선스 동기화, §2 파생, §10 게이트·릴리스).
 동작 변경↔문서/문구/라이선스 동기화·심볼 삭제 잔존 참조·게이트가 실불변식 검증·다른 모듈 무영향·잔재 없음.
+§0 렌즈 7(형제 화면): 같은 규칙이 적용돼야 할 형제 화면·탭·모듈에도 같은 단일 출처로 걸렸는지.
 [여기에 §1/§2/§10에서 이 diff 표면에 맞는 탐지 불릿을 발췌 주입]`,
   },
   {
@@ -107,6 +109,7 @@ const LENSES = [
     files: 'FILL/ui/i18n/*.tsx',
     focus: `표시·접근·로케일 렌즈(가이드 §7 레이아웃·뷰포트, §8 접근성·포커스·로케일).
 극단 뷰포트/기하 측정·visualViewport·포커스 이동·IME·전 로케일 전수 적용·CLS.
+§0 렌즈 7(레이아웃 불변): 스크롤 컨테이너 1개 등 화면 레이아웃 불변이 유지되는지.
 [여기에 §7/§8에서 이 diff 표면에 맞는 탐지 불릿을 발췌 주입]`,
   },
   {
