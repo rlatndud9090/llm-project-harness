@@ -3,18 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>디자인 대안 비교 · {제목}</title>
+<title>디자인 골격 비교 · {제목}</title>
 <!--
-  하네스 design-options 템플릿 (adr-helper 디자인 결정 레인).
+  하네스 design-options 템플릿 (adr-helper 디자인 결정 레인 3.5a "골격" 단계).
+  - 배치·UX 흐름을 고르는 단계다. 대안 2개 이상을 러프 와이어프레임으로 빠르고 싸게 그려 나란히
+    비교한다. 색·타이포·실제 컴포넌트 모양은 다루지 않는다 — 고른 골격 하나를 실제 구현될 모양으로
+    그리는 것은 3.5b "디자인 각" 단계(design-detail.html)의 몫이다.
   - Claude 아티팩트가 아니다. 이 파일을 docs/raw/<type>/<slug>/design-options.html로
     떨구고, 사용자가 브라우저에서 직접 연다(자기완결: 외부 CSS/JS/폰트/이미지 참조 없음).
   - 이 파일을 그대로 cp로 목적지에 복사한 뒤, 채우기 구역만 Edit한다. 파일 전체를 Write로
     다시 쓰지 않는다 — 고정된 CSS/JS/패널 스캐폴딩 재출력은 순수 출력 토큰 낭비다.
   - 에이전트가 채우는 곳은 <section class="option"> 카드 안의 .mockup 영역과 data-label·라디오
     value·.name(대안 이름으로 함께 일치)뿐이다. 카드를 복제/삭제해 대안 수(2개 이상)를 맞춘다.
-  - 사용자는 대안을 나란히 비교 → 베이스 라디오 선택 → 세부 수정 요구사항 작성 →
+  - 사용자는 대안을 나란히 비교 → 베이스 라디오 선택 → 구조 수정 요구사항 작성 →
     "요약 생성" → "복사"해서 에이전트에게 붙여넣는다(정적 파일이라 서버로 전송 불가 →
-    붙여넣기로 루프를 닫는다). 에이전트는 그 요약을 ADR 선택지/결정/선택 근거로 흡수한다.
+    붙여넣기로 루프를 닫는다). 에이전트는 그 요약을 ADR 선택지/결정(배치)/선택 근거로 흡수한다.
 -->
 <style>
   :root{
@@ -67,15 +70,16 @@
 </head>
 <body>
 <header>
-  <h1>디자인 대안 비교 — {제목}</h1>
-  <p class="lead">아래 대안을 비교하고, <b>베이스로 삼을 안 하나를 라디오로 선택</b>한 뒤,
-    <b>세부 수정 요구사항</b>을 적어 주세요.</p>
+  <h1>디자인 골격 비교 — {제목}</h1>
+  <p class="lead"><b>골격 단계</b>입니다 — 배치와 흐름만 러프하게 그린 대안입니다(색·세부 모양은 다음
+    단계에서 실제 디자인으로 다시 그립니다). 대안을 비교하고, <b>베이스로 삼을 안 하나를 라디오로 선택</b>한
+    뒤, <b>구조 수정 요구사항</b>을 적어 주세요.</p>
   <div class="how">
     <b>사용법</b>
     <ol>
       <li>각 대안을 나란히 비교합니다.</li>
       <li>가장 마음에 드는 안의 <b>◉ 라디오</b>를 선택합니다(베이스 = 이 안을 출발점으로 발전).</li>
-      <li>대안별 칸과 아래 "전체 수정 요구사항"에 원하는 변경을 구체적으로 적습니다.</li>
+      <li>대안별 칸과 아래 "전체 수정 요구사항"에 배치·흐름에 대한 변경을 구체적으로 적습니다.</li>
       <li><b>"요약 생성"</b>을 누르고 <b>"복사"</b>해서 에이전트에게 붙여넣습니다(이 파일은 정적이라
         직접 전송되지 않습니다 — 붙여넣기로 전달).</li>
     </ol>
@@ -84,7 +88,8 @@
 
 <!-- ▼▼▼ 에이전트가 채우는 영역: 대안 카드(최소 2개). cp한 복사본에서 이 구역만 Edit한다.
      카드를 복제/삭제해 개수를 맞추고, data-label·라디오 value·.name·.mockup을 이번 유닛의
-     실제 화면 배치로 채운다(value·data-label·.name은 대안 이름으로 함께 일치). ▼▼▼ -->
+     화면 배치로 채운다(value·data-label·.name은 대안 이름으로 함께 일치). .mockup은 러프 와이어프레임 —
+     박스·바 수준의 중립 톤으로 배치와 위계만 보인다. ▼▼▼ -->
 <div class="grid" id="grid">
 
   <section class="option" data-label="대안 A — {A 이름}">
@@ -92,14 +97,14 @@
       <label><input type="radio" name="base" value="대안 A — {A 이름}" /><span class="name">대안 A — {A 이름}</span></label>
     </header>
     <div class="mockup">
-      <!-- 여기에 대안 A의 목업을 HTML/CSS로 그린다(레이아웃·위계 중심, 중립 톤). 예: -->
+      <!-- 여기에 대안 A의 러프 와이어프레임을 HTML/CSS로 그린다(레이아웃·위계 중심, 중립 톤). 예: -->
       <div class="box">헤더 / 타이틀</div>
       <div class="bar" style="width:70%"></div>
       <div class="box">핵심 콘텐츠 영역</div>
       <div class="box">컨트롤 / CTA</div>
     </div>
     <div class="notes">
-      <label>대안 A 세부 수정 요구사항</label>
+      <label>대안 A 구조 수정 요구사항</label>
       <textarea data-notes placeholder="예: CTA를 상단으로, 배지는 우측 정렬…"></textarea>
     </div>
   </section>
@@ -115,7 +120,7 @@
       <div class="box">하단 고정 액션</div>
     </div>
     <div class="notes">
-      <label>대안 B 세부 수정 요구사항</label>
+      <label>대안 B 구조 수정 요구사항</label>
       <textarea data-notes placeholder="이 안에 대한 수정 요구사항…"></textarea>
     </div>
   </section>
@@ -137,6 +142,11 @@
 <script>
   (function(){
     var grid = document.getElementById('grid');
+    // 대안별 수정요청 칸을 라벨과 연결한다(스크린리더가 칸 이름을 읽게).
+    document.querySelectorAll('.option .notes').forEach(function(n, i){
+      var l = n.querySelector('label'), t = n.querySelector('textarea');
+      if (l && t) { t.id = t.id || ('notes-' + (i + 1)); l.htmlFor = t.id; }
+    });
     grid.addEventListener('change', function(e){
       if (e.target && e.target.name === 'base') {
         document.querySelectorAll('.option').forEach(function(o){ o.classList.remove('selected'); });
@@ -150,7 +160,7 @@
       var base = checked ? checked.value : '(아직 선택 안 함)';
       var overall = document.getElementById('overall').value.trim() || '(없음)';
       var lines = [];
-      lines.push('=== 디자인 선택 요약 (에이전트에게 붙여넣기) ===');
+      lines.push('=== 디자인 골격 선택 요약 (에이전트에게 붙여넣기) ===');
       lines.push('베이스로 선택: ' + base);
       lines.push('전체 수정 요구사항:');
       lines.push(overall);
