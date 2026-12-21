@@ -15,7 +15,7 @@ description: "화면 배치나 디자인을 눈으로 보고 정해야 할 때, 
    패턴 그대로면 디자인 각은 이유 1줄과 함께 생략한다.
 3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/designer.md`로 템플릿을 `cp`한 뒤 채우기 구역만 `Edit`한다.
 4. **메인 대화에서** `Bash`의 `run_in_background: true`로 서버를 띄운다.
-   `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/design-pick.mjs" --file <html> [--share <모드>]`
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/design-pick.mjs" --file <html> [--share lan]`
    출력 파일에서 `READY` 줄을 읽어 `url`을 얻는다.
 5. `localUrl`을 브라우저 도구로 열어 화면 단위 스크린샷으로 확인하고 고친다. 제출 버튼은 누르지 않는다.
 6. `[디자인 골격 비교 열기](<url>)`로 링크를 주고 턴을 끝낸다(아래 "대기 방식").
@@ -35,11 +35,11 @@ description: "화면 배치나 디자인을 눈으로 보고 정해야 할 때, 
 - 서버를 서브에이전트에서 띄우거나 `nohup`·`&`로 분리하지 않는다. 폴링하지 않는다.
 - 사용자가 대화로 답하면 그 답을 쓰고 `TaskStop`으로 서버를 정지한다.
 
-## Claude Code — 휴대폰·원격
+## Claude Code — 휴대폰
 
 Remote Control로 연결된 휴대폰에서는 `127.0.0.1`이 열리지 않는다. 사용자가 휴대폰이라고 하거나 링크가 안
-열린다고 하면, 프로토콜의 `--share` 표에서 쓸 수 있는 모드를 고르게 한다. `lan`·`cloudflared`는 사용자가
-고른 경우에만 쓴다. 닿을 길이 없으면 화면별 스크린샷을 `SendUserFile`로 보내고 대화로 답받는다.
+열린다고 하면 **이 컴퓨터와 같은 와이파이인지** 묻는다. 맞고 사용자가 동의하면 `--share lan`으로 띄운다.
+아니면 화면별 스크린샷을 `SendUserFile`로 보내고 대화로 답받는다. 그 밖의 원격 접근은 지원하지 않는다.
 
 ## Claude Code — Background 세션 result 형식 (필수)
 

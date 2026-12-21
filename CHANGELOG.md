@@ -26,6 +26,18 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-21 v2.15.1 design-pick-lan-only
+
+**배경.** Tailscale과 cloudflared는 따로 설치해야 하고 당장 쓰지 않는다. 필요해지면 다시 넣기로 하고 지금은 뺀다.
+
+**변경.**
+- **`design-pick` 서버의 `--share`는 `local`(기본, 이 컴퓨터)과 `lan`(같은 와이파이)만 남는다.** v2.15.0의 `auto`,
+  `tailnet`, `cloudflared`는 제거했고 쓰면 시작 실패(종료 코드 2)로 알린다.
+- **`lan`은 와이파이·유선 어댑터의 주소에만 연다.** VPN이나 가상 네트워크 주소로는 열지 않는다.
+- 휴대폰이 같은 와이파이가 아니면 화면별 스크린샷을 보내고 대화로 답을 받는다.
+
+**소비자 조치: 없음.** 환경변수 `LPH_DESIGN_SHARE`를 `auto`·`tailnet`·`cloudflared`로 둔 경우에만 지우거나 `lan`으로 바꾼다.
+
 ## 2026-12-21 v2.15.0 design-pick-skill
 
 **배경.** 디자인 결정이 `adr-helper` 안에 묶여 있어 PRD 단계나 구현 중에는 쓸 수 없었다. 또 HTML 파일을 열고, 고르고,

@@ -6,61 +6,46 @@
 // 끝나면 결과를 새 턴으로 전달하므로, 사용자가 요약을 복사해 붙여넣지 않아도 세션이 이어진다. 그래서
 // 프로세스를 분리(nohup, &)하지 않고, 제출은 한 번만 받는다.
 //
-// 원격(휴대폰)에서는 localhost가 열리지 않는다. --share로 도달 범위를 고른다:
-//   auto(기본)  tailnet 주소가 있으면 거기에, 없으면 로컬에만
-//   local       127.0.0.1만
-//   tailnet     Tailscale 등 100.64.0.0/10 주소 (사설망 안에서만 보임)
-//   lan         같은 네트워크의 사설 IPv4 (그 네트워크의 누구나 포트에 닿는다)
-//   cloudflared Cloudflare quick tunnel (주소를 아는 누구나 접근하는 공개 URL)
+// 도달 범위는 --share로 고른다. 그 밖의 원격 접근(사설망·공개 터널)은 지원하지 않는다(D-50).
+//   local(기본) 127.0.0.1만
+//   lan         같은 와이파이·유선망. 휴대폰에서 열 때 쓴다(그 네트워크의 누구나 포트에 닿는다)
 // 어떤 모드든 URL 경로의 1회용 토큰이 1차 자격이고, Host/Origin 대조가 2차 방어다.
 //
-// 종료 코드: 0 제출됨 / 1 내부 오류 / 2 시작 실패(인자·파일·포트·공유 수단) / 3 시간 초과 / 128+N 신호
+// 종료 코드: 0 제출됨 / 1 내부 오류 / 2 시작 실패(인자·파일·포트·주소) / 3 시간 초과 / 128+N 신호
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-export const SHARE_MODES = ["auto", "local", "tailnet", "lan", "cloudflared"];
+export const SHARE_MODES = ["local", "lan"];
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_TEXT = 20_000;
 const MAX_ITEMS = 200;
-const TUNNEL_START_TIMEOUT_MS = 40_000;
 const LOG_TAG = "[design-pick]";
 
 class StartError extends Error {}
 
 // ---------- 순수 함수 ----------
 
-export function isTailnetAddress(address) {
-  const [a, b] = address.split(".").map(Number);
-  return a === 100 && b >= 64 && b <= 127;
-}
-
 export function isPrivateAddress(address) {
   const [a, b] = address.split(".").map(Number);
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
-export function pickShareAddress(mode, interfaces) {
-  const candidates = Object.entries(interfaces).flatMap(([name, list]) =>
-    (list ?? [])
-      .filter((entry) => !entry.internal && (entry.family === "IPv4" || entry.family === 4))
-      .map((entry) => ({ name, address: entry.address })),
-  );
-  if (mode === "tailnet") {
-    // 100.64.0.0/10은 CGNAT 공용 대역이라 와이파이가 직접 나눠 주기도 한다. 그 망에 묻지 않고 열지 않도록
-    // VPN 터널 인터페이스(macOS utun*, Linux·Windows tailscale*)에 붙은 주소만 받는다.
-    return candidates.find((c) => /^(utun|tailscale)/i.test(c.name) && isTailnetAddress(c.address))?.address ?? null;
+// VPN·가상 브리지도 사설 대역을 쓴다. 고른 적 없는 망에 열지 않도록 물리 어댑터에 붙은 주소만 받는다.
+export function pickLanAddress(interfaces) {
+  for (const [name, list] of Object.entries(interfaces)) {
+    if (!/^(en|eth|wl|Wi-?Fi|Ethernet|이더넷)/i.test(name)) continue;
+    const entry = (list ?? []).find(
+      (e) => !e.internal && (e.family === "IPv4" || e.family === 4) && isPrivateAddress(e.address),
+    );
+    if (entry) return entry.address;
   }
-  const lan = candidates.filter((c) => isPrivateAddress(c.address));
-  // VPN·가상 브리지 인터페이스도 사설 대역을 쓰므로 물리 어댑터 이름을 먼저 고른다.
-  const physical = lan.find((c) => /^(en|eth|wl|Wi-?Fi|Ethernet)/i.test(c.name));
-  return (physical ?? lan[0])?.address ?? null;
+  return null;
 }
 
 // 결과는 도구 출력으로 에이전트 컨텍스트에 들어간다. 알려진 필드만 옮기고 제어문자(ANSI 이스케이프
@@ -213,67 +198,11 @@ function listen(handler, host) {
   });
 }
 
-// ---------- cloudflared quick tunnel ----------
-
-async function startCloudflared(localPort, runDir, { onSpawn, onExit }) {
-  const metricsPort = await freePort();
-  // 사용자의 named tunnel 설정(~/.cloudflared/config.yml)을 읽으면 그 ingress 규칙이 섞이므로 빈 설정을 준다.
-  const emptyConfig = path.join(runDir, "cloudflared.yml");
-  fs.writeFileSync(emptyConfig, "");
-  const child = spawn(
-    "cloudflared",
-    ["tunnel", "--no-autoupdate", "--config", emptyConfig, "--metrics", `127.0.0.1:${metricsPort}`, "--url", `http://127.0.0.1:${localPort}`],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
-  onSpawn(child);
-  let log = "";
-  let failure = null;
-  child.stderr.on("data", (chunk) => { log = (log + chunk).slice(-4000); });
-  child.once("error", (error) => {
-    failure = error.code === "ENOENT"
-      ? "cloudflared가 설치돼 있지 않습니다(macOS: brew install cloudflared)"
-      : `cloudflared 실행 실패: ${error.message}`;
-  });
-  child.once("exit", (code) => {
-    failure ??= `cloudflared가 종료됐습니다(code ${code}): ${log.trim().split("\n").slice(-3).join(" / ")}`;
-    onExit(failure);
-  });
-
-  const deadline = Date.now() + TUNNEL_START_TIMEOUT_MS;
-  while (!failure && Date.now() < deadline) {
-    const hostname = await readTunnelHostname(metricsPort);
-    if (hostname) return hostname;
-    await new Promise((resolve) => setTimeout(resolve, 300));
-  }
-  child.kill("SIGKILL");
-  throw new StartError(failure ?? "cloudflared 터널이 제시간에 연결되지 않았습니다");
-}
-
-// 로그 문구 대신 메트릭 엔드포인트를 읽는다. 주소가 나와도 /ready 전에는 아직 닿지 않는다.
-async function readTunnelHostname(metricsPort) {
-  try {
-    const signal = AbortSignal.timeout(2000);
-    const tunnel = await fetch(`http://127.0.0.1:${metricsPort}/quicktunnel`, { signal });
-    const { hostname } = await tunnel.json();
-    const ready = await fetch(`http://127.0.0.1:${metricsPort}/ready`, { signal });
-    return hostname && ready.status === 200 ? hostname : null;
-  } catch {
-    return null;
-  }
-}
-
-async function freePort() {
-  const server = await listen(() => {}, "127.0.0.1");
-  const { port } = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
-
 // ---------- 실행 ----------
 
 async function main(argv) {
   const { values } = readArgs(argv);
-  const share = values.share || process.env.LPH_DESIGN_SHARE || "auto";
+  const share = values.share || process.env.LPH_DESIGN_SHARE || "local";
   if (!SHARE_MODES.includes(share)) throw new StartError(`--share는 ${SHARE_MODES.join("|")} 중 하나여야 합니다: ${share}`);
   const timeoutMinutes = Number(values["timeout-min"] ?? 480);
   // setTimeout은 2^31-1ms를 넘으면 즉시 발화하므로 상한을 둔다(7일이면 충분하다).
@@ -293,8 +222,6 @@ async function main(argv) {
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), "lph-design-pick-"));
   const resultPath = path.join(runDir, "result.json");
   const servers = [];
-  let tunnel = null;
-  let tunnelReady = false;
   let timer = null;
   let stopping = false;
 
@@ -303,8 +230,6 @@ async function main(argv) {
     stopping = true;
     process.exitCode = exitCode;
     clearTimeout(timer);
-    // cloudflared는 SIGTERM을 받으면 최대 30초를 더 버티고, 그동안 이 프로세스도 끝나지 못해 제출 신호가 늦는다.
-    tunnel?.kill("SIGKILL");
     for (const server of servers) {
       server.close();
       server.closeAllConnections();
@@ -326,57 +251,33 @@ async function main(argv) {
     },
     onSubmitted(result) {
       console.log(`${LOG_TAG} RESULT\n${JSON.stringify(result, null, 2)}\n${LOG_TAG} END`);
-      // 응답은 아직 네트워크(특히 터널 바깥 구간)를 지나는 중이다. 바로 끊으면 사용자 화면이 실패로 보인다.
-      setTimeout(() => stop(0), tunnel ? 1500 : 300);
+      // 응답은 아직 네트워크를 지나는 중이다. 바로 끊으면 사용자 화면이 실패로 보인다.
+      setTimeout(() => stop(0), 300);
     },
   };
-  const allow = (scheme, host) => {
+  const allow = (host) => {
     ctx.hosts.add(host);
-    ctx.origins.add(`${scheme}://${host}`);
+    ctx.origins.add(`http://${host}`);
   };
   const open = async (host) => {
     const server = await listen(createHandler(ctx), host);
     servers.push(server);
     const { port } = server.address();
-    allow("http", `${host}:${port}`);
-    if (host === "127.0.0.1") allow("http", `localhost:${port}`);
+    allow(`${host}:${port}`);
+    if (host === "127.0.0.1") allow(`localhost:${port}`);
     return port;
   };
 
   for (const [signal, code] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 129]]) process.once(signal, () => stop(code));
 
   try {
-    const localPort = await open("127.0.0.1");
-    const localUrl = `http://127.0.0.1:${localPort}/${ctx.token}/`;
-    let resolved = "local";
+    const localUrl = `http://127.0.0.1:${await open("127.0.0.1")}/${ctx.token}/`;
     let url = localUrl;
 
-    if (share === "cloudflared") {
-      const hostname = await startCloudflared(localPort, runDir, {
-        onSpawn: (child) => { tunnel = child; },
-        onExit: (reason) => {
-          if (stopping || !tunnelReady) return;
-          console.error(`${LOG_TAG} 터널이 끊겼습니다: ${reason}`);
-          stop(ctx.submitted ? 0 : 1);
-        },
-      });
-      tunnelReady = true;
-      allow("https", hostname);
-      resolved = "cloudflared";
-      url = `https://${hostname}/${ctx.token}/`;
-    } else if (share !== "local") {
-      const mode = share === "auto" ? "tailnet" : share;
-      const address = pickShareAddress(mode, os.networkInterfaces());
-      if (address) {
-        try {
-          url = `http://${address}:${await open(address)}/${ctx.token}/`;
-          resolved = mode;
-        } catch (error) {
-          if (share !== "auto") throw error;
-        }
-      } else if (share !== "auto") {
-        throw new StartError(`${mode} 주소를 찾지 못했습니다`);
-      }
+    if (share === "lan") {
+      const address = pickLanAddress(os.networkInterfaces());
+      if (!address) throw new StartError("같은 와이파이로 열 주소를 찾지 못했습니다. 와이파이나 유선망에 연결돼 있는지 확인하세요");
+      url = `http://${address}:${await open(address)}/${ctx.token}/`;
     }
 
     if (stopping) return;
@@ -384,7 +285,7 @@ async function main(argv) {
       console.log(`${LOG_TAG} TIMEOUT ${JSON.stringify({ minutes: timeoutMinutes })}`);
       stop(3);
     }, timeoutMinutes * 60_000);
-    console.log(`${LOG_TAG} READY ${JSON.stringify({ url, share: resolved, localUrl, resultPath })}`);
+    console.log(`${LOG_TAG} READY ${JSON.stringify({ url, share, localUrl, resultPath })}`);
   } catch (error) {
     if (stopping) return;
     stop(2);
