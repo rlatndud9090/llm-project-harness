@@ -27,7 +27,7 @@ This repository is the **harness provider**, not a product project.
 - **Do not invoke the harness's own skills/protocols to drive work here**
   (`next-feature`, `one-shot`, `kickoff`, `prd-helper`, `adr-helper`,
   `feature-develop`, `make-pr`, `commit-protocol`, `wiki-ingest`,
-  `artifact-check`, `knowledge-distill`, …). This
+  `design-pick`, `artifact-check`, `knowledge-distill`, …). This
   repository *defines* those flows; only consumer projects *run* them. A skill
   name in this repo's own prose points at a definition to edit, not a flow to
   execute against this repo.
@@ -61,8 +61,9 @@ harness/
   roles/              Shared role prompts
   guides/             Shared single-source implementation guidelines
   templates/raw/      Starter templates for consumer docs/raw units
+  templates/design/   Design pages that design-pick copies, fills, and serves
 
-scripts/harness/      init, kickoff, wiki-ingest, artifact-check, knowledge, gate, install-hooks
+scripts/harness/      init, kickoff, wiki-ingest, artifact-check, knowledge, gate, design-pick, install-hooks
 ```
 
 The `docs/` namespace is reserved for consuming projects. This harness

@@ -15,7 +15,7 @@ description: "PRD에서 ADR이 필요하다고 결론났을 때 아키텍처 결
 3. 결정 선택지와 제약을 끌어낸다(`$deep-interview`가 있으면 그 스킬을 우선 사용하고, 없으면 현재 런타임의 구조화 질문 도구를 우선 사용하며 그마저 없을 때만 명시 질문).
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 선택지별 트레이드오프를 조사한다.
 5. `${CLAUDE_PLUGIN_ROOT}/harness/roles/architect.md`로 결정/선택지/선택 근거/결과/검증을 `adr.md`에 작성하고(결정이 여럿이면 `### 결정 N.` 번호를 붙이고, 일부만 대체하면 `supersedes: "../<slug>/adr.md#결정-N"`; 결정을 supersede하면 그 결정을 인용한 지식 불변식이 K5로 재판정 대상이 된다. 지식 마커가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순 점검), 초안이 서면 `stage`를 `adr-review`로 갱신한다.
-   UI-significant 유닛이면 프로토콜 Phase 3.5 디자인 결정 레인(3.5a 골격 → 3.5b 디자인 각)을 `${CLAUDE_PLUGIN_ROOT}/harness/roles/designer.md`로 진행한 뒤에 통합 사전 승인으로 간다.
+   화면 결정이 걸려 있으면 `notes.md`에 이미 정한 디자인 결정을 흡수하고, 안 정한 것만 `$design-pick`으로 받은 뒤 통합 사전 승인으로 간다(프로토콜 Phase 3.5).
 6. `${CLAUDE_PLUGIN_ROOT}/harness/roles/reviewer.md`로 선택지 비교와 placeholder를 검토한다. ADR 피드백으로 PRD 수정이 필요하면 `prd.md`도 함께 고친다(PRD는 `review` 유지).
 
 ADR은 `proposed` 상태로 작성하고, 사용자 명시 사전 승인 전에는 `pre-accepted`로 바꾸지
@@ -67,6 +67,7 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
 
 - 이 스킬의 핸드오프 질문은 **통합 사전 승인 질문이 겸한다**("사전 승인하고 바로 구현 / 사전 승인만 / 아직"). 승인 뒤 "지금 `$feature-develop`로 들어갈까요?"를 따로 묻지 않는다 — "바로 구현"이면 전환 직후 `$feature-develop`로 넘어가고, "사전 승인만"이면 전환을 기록하고 멈춘다(사용자가 방금 멈춤을 골랐으니 다시 묻지 않는다).
 - **기계 대기는 예외**: 서브에이전트·`Workflow` 결과를 기다리는 중간 상태는 Working이 정답이니 질문으로 끝내지 않는다 — 사람이 행동할 지점만 질문으로 끝낸다.
+- **`$design-pick` 제출 대기도 예외**: 질문이 열려 있으면 제출 알림이 막힌다. 그 스킬의 "대기 방식"을 따른다.
 - **`$one-shot` 등 무인 오케스트레이터 구간에는 적용하지 않는다**(자동 체이닝; 정지 조건에서만 질문).
 
 ## Claude Code — Background 세션 result 형식 (필수)

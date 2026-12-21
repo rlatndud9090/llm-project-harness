@@ -47,6 +47,8 @@ scripts/harness/    init, kickoff, wiki ingest, artifact check, gate 엔진 스�
 7. `merge-and-clean` — PR을 머지하고 브랜치·워크트리를 정리합니다.
 
 `one-shot`은 kickoff부터 리뷰 수렴까지를 사용자 개입 없이 한 번에 진행합니다.
+`design-pick`은 단계와 관계없이 부르는 별도 레이어입니다. 화면 배치나 디자인을 눈으로 보고 정해야 할 때
+목업을 브라우저로 띄우고, 고른 안과 의견을 제출받아 바로 이어서 작업합니다.
 보조 스킬로 `commit-protocol`(검증·명시적 스테이징·`관련 문서:` 링크 커밋),
 `wiki-ingest`(raw 작업 단위를 `docs/wiki`에 영역별 시간순으로 연결),
 `artifact-validation`·`ui-verification`(산출물·UI 검증)이 있고, 적용·진단은

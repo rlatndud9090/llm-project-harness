@@ -36,7 +36,7 @@
   </Constraints>
 
   <Execution_Protocol>
-    1. PRD의 user-facing 요구사항과 domain/application public state를 읽는다.
+    1. PRD의 user-facing 요구사항과 domain/application public state, 정해진 디자인 결정(ADR 또는 `notes.md` `### 디자인 결정`)과 시안 HTML을 읽는다.
     2. 기존 UI 구조와 디자인 관례를 확인한다.
     3. controls, status, input, result 영역의 정보 우선순위를 정한다.
     4. accessible control 형태를 선택한다. 예: combobox, tabs, icon button, segmented control.

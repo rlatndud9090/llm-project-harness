@@ -207,6 +207,10 @@ npm run harness:kickoff -- --title "위젯 그리드" --section "대시보드" -
 판단한다. feature 단위의 `state.md`는 PRD/ADR 승인 게이트를 포함하며, 승인 전환은
 오직 `harness:approve`로만 기록된다.
 
+이 대화에서 `$design-pick`으로 이미 정한 디자인 결정이 있으면, 골격을 만든 직후 `notes.md` `## 결정`에
+`### 디자인 결정: <주제>`로 옮기고 임시 폴더의 시안 HTML을 raw 폴더로 옮긴다(`design-pick.md` "기록"). 옮기지
+않으면 다음 단계에서 같은 배치를 다시 묻게 된다.
+
 ## bugfix / chore 아티팩트 정책
 
 작업 유형은 "브랜치 이름"이 아니라 "결정의 성질"로 정한다.
@@ -219,7 +223,8 @@ npm run harness:kickoff -- --title "위젯 그리드" --section "대시보드" -
   하나로 처리하며 status 라이프사이클도 승인 게이트도 없다.
 - **durable decision을 건드리면 유형과 무관하게 ADR을 추가한다.** durable decision은:
   의존성 추가/변경, 데이터 스키마나 영속 포맷 변경, export된 인터페이스나 엔진/모듈 경계
-  변경, 되돌리기 어렵고 대안 기록이 필요한 선택.
+  변경, 되돌리기 어렵고 대안 기록이 필요한 선택. 한 화면의 배치만 고르는 일은 durable decision이 아니다 —
+  `$design-pick`으로 정하고 `notes.md` `## 결정`에 남긴다.
 - **제품 판단이 필요하면**(무엇을 해야 하나, 사용자가 골라야 할 트레이드오프, 새 수용
   기준/비목표) 그건 bugfix/chore가 아니다. **feature로 승격**해 PRD를 쓴다.
 

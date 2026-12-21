@@ -13,6 +13,7 @@ description: "PRD를 인터뷰·리서치·리뷰로 함께 작성할 때 사용
 2. 사용자 의견과 결정 경계를 수집한다(`$deep-interview`가 있으면 그 스킬을 우선 사용하고, 없으면 현재 런타임의 구조화 질문 도구를 우선 사용하며 그마저 없을 때만 명시 질문).
 3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 레퍼런스/선행 사례를 모은다(출처는 notes에). 지식 마커(`lph-knowledge: 1`)가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순되는 요구가 없는지 점검한다(넛지).
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/prd-writer.md`로 PRD 초안을 작성한다.
+   배치나 흐름이 다투고 화면을 봐야 요구가 정해지면, 언제든 `$design-pick`을 불러 정하고 `notes.md`에 남긴다(화면 배치만으로는 ADR 사유가 아니다).
 5. `${CLAUDE_PLUGIN_ROOT}/harness/roles/reviewer.md`로 수용 기준/누락/모순을 지속 검토하고 다듬는다.
 6. `## ADR 필요 여부`를 PRD에 판단해 적는다. **이 단계는 `prd.md`만 편집하고 `adr.md`는
    건드리지 않는다.** 필요하면 PRD 사전 승인을 미루고 `$adr-helper`로 넘기고, 불필요하면 PRD
@@ -75,6 +76,7 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
 
 - 이 스킬의 핸드오프 질문: "PRD를 review로 작성 완료 — ADR이 필요하면 지금 `$adr-helper`로, 불필요하면 이 PRD를 pre-approved로 올릴까요?"처럼 다음 스킬과 효과를 명시하고 선택지를 준다. ADR 불필요 경로는 사전 승인 질문이 구현 진입 질문을 겸한다 — 승인 뒤 "`$feature-develop`로 들어갈까요?"를 따로 묻지 않는다. **특히 ADR 필요로 `$adr-helper`에 넘길 때 "완료" 산문으로 끝내지 않는다** — 이 핸드오프가 대표적으로 알림을 놓치던 지점이다.
 - **기계 대기는 예외**: 서브에이전트·`Workflow` 결과를 기다리는 중간 상태는 Working이 정답이니 질문으로 끝내지 않는다 — 사람이 행동할 지점만 질문으로 끝낸다.
+- **`$design-pick` 제출 대기도 예외**: 질문이 열려 있으면 제출 알림이 막힌다. 그 스킬의 "대기 방식"을 따른다.
 - **`$one-shot` 등 무인 오케스트레이터 구간에는 적용하지 않는다**(자동 체이닝; 정지 조건에서만 질문).
 
 ## Claude Code — Background 세션 result 형식 (필수)

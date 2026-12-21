@@ -66,14 +66,18 @@ function assertHarnessShape() {
     harnessPath("harness", "protocols", "session-start.md"),
     harnessPath("harness", "protocols", "lph-init.md"),
     harnessPath("harness", "protocols", "lph-doctor.md"),
+    harnessPath("harness", "protocols", "design-pick.md"),
     harnessPath("harness", "protocols", "knowledge.md"),
     harnessPath("harness", "protocols", "knowledge-bootstrap.md"),
     harnessPath("harness", "reconcile.md"),
     harnessPath("harness", "templates", "raw", "feature-prd.md"),
     harnessPath("harness", "templates", "raw", "feature-adr.md"),
     harnessPath("harness", "templates", "raw", "notes.md"),
+    harnessPath("harness", "templates", "design", "design-options.html"),
+    harnessPath("harness", "templates", "design", "design-detail.html"),
     harnessPath("harness", "templates", "wiki", "index.md"),
     harnessPath("harness", "templates", "knowledge", "index.md"),
+    harnessPath("scripts", "harness", "design-pick.mjs"),
     harnessPath("scripts", "harness", "init.mjs"),
     harnessPath("scripts", "harness", "kickoff.mjs"),
     harnessPath("scripts", "harness", "knowledge.mjs"),
@@ -1085,6 +1089,7 @@ function assertHarnessAdapters() {
     { name: "make pr", paths: [rootAdapterPath("skills", "make-pr", "SKILL.md")] },
     { name: "prd helper", paths: [rootAdapterPath("skills", "prd-helper", "SKILL.md")] },
     { name: "adr helper", paths: [rootAdapterPath("skills", "adr-helper", "SKILL.md")] },
+    { name: "design pick", paths: [rootAdapterPath("skills", "design-pick", "SKILL.md")] },
     // kickoff/wiki-ingest/lph-init/lph-doctor are skill-only: their slash entry point is
     // the skill itself (`/kickoff` invokes the skill), and a same-named command would force
     // the plugin prefix on the skill (see assertNoCommandSkillNameCollision). The skill

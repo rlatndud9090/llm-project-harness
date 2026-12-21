@@ -26,6 +26,33 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-21 v2.15.0 design-pick-skill
+
+**배경.** 디자인 결정이 `adr-helper` 안에 묶여 있어 PRD 단계나 구현 중에는 쓸 수 없었다. 또 HTML 파일을 열고, 고르고,
+요약을 복사해 붙여넣어야 했고, 휴대폰으로 원격 작업할 때는 파일을 열 수 없었다. 결정 기록은
+`docs/provider/decisions.md` D-50.
+
+**변경.**
+- **새 스킬 `/lph:design-pick`과 프로토콜 `harness/protocols/design-pick.md`.** PRD·ADR·구현·작업 단위 밖 어디서든
+  부른다. 골격(대안 비교)과 디자인 각(실제 디자인 재료로 그린 상세) 두 단계는 그대로이고 필요한 단계만 돈다.
+  `stage`와 승인 상태는 건드리지 않으며, 디자인 페이지의 제출은 승인이 아니다.
+- **제출 서버 `scripts/harness/design-pick.mjs`.** 디자인 페이지를 1회용 로컬 서버로 띄운다. 사용자가 "이대로 진행"
+  또는 "고쳐서 다시 보기"를 누르면 결과가 세션으로 바로 돌아와 이어서 작업한다. 의존성은 없다. 주소의 1회용
+  토큰, Host·Origin 대조, CSP로 보호하고 첫 제출만 받는다.
+- **휴대폰·원격.** `--share`로 도달 범위를 고른다: `auto`(기본 — Tailscale 사설망이 있으면 거기, 없으면 이
+  컴퓨터만), `local`, `tailnet`, `lan`, `cloudflared`(공개 URL). `lan`과 `cloudflared`는 사용자가 고른 경우에만 쓴다.
+  개인 기본값은 환경변수 `LPH_DESIGN_SHARE`로 둔다.
+- **템플릿 개편.** 두 템플릿에 제출 버튼을 넣고, 적던 의견을 탭에 보관하고, 좁은 화면 배치를 고쳤다. 상세 목업은
+  `sandbox` iframe에 렌더한다. 파일로 직접 열거나 전송에 실패하면 같은 버튼이 붙여넣을 요약을 만든다(폴백).
+- **화면 배치만 다투는 결정은 더 이상 ADR 사유가 아니다.** ADR을 쓰는 단위면 `adr.md`에, 아니면 `notes.md` `## 결정`에
+  남긴다. `adr-helper` Phase 3.5는 이미 정한 화면 결정을 흡수하는 연결부로 줄었다. PRD 템플릿·고도 가이드·kickoff의
+  durable decision 기준도 맞췄다.
+- **대기 규약의 예외.** 제출 대기는 `AskUserQuestion` 대신 `needs input:` 줄로 턴을 끝낸다. 질문이 열려 있으면 제출
+  알림이 전달되지 않는다. `one-shot` 무인 구간에서는 서버를 띄우지 않는다.
+
+**소비자 조치: 없음.** 마켓플레이스 갱신으로 반영된다. 이미 작성한 PRD/ADR과 디자인 HTML은 고치지 않아도 된다.
+이전 버전에서 복사해 둔 디자인 HTML은 새 서버로 띄울 수 없으니, 다시 보여 주려면 새 템플릿을 복사해 채운다.
+
 ## 2026-12-21 v2.14.0 model-routing-defaults
 
 **배경.** 세션은 Opus 5.5 + high, ultracode 워크플로는 opus·sonnet을 단계별 effort로 섞고, 중요한 계획은 xhigh로

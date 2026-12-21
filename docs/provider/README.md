@@ -52,4 +52,5 @@
 |---|---|---|
 | [research/2026-11-27-radar-triage.md](research/2026-11-27-radar-triage.md) | 기술동향 레이더 291건에서 하네스 업그레이드 후보 9개를 추림. 체감 향상 레버 없음 | 후보 전부 보류 |
 | [research/2026-12-16-session-bottleneck.md](research/2026-12-16-session-bottleneck.md) | 소비 레포 3곳 실세션 13개의 병목 분석. 측정 함정 정정 포함 | 채택안 7건 v2.12.0 반영 |
+| [research/2026-12-21-design-pick.md](research/2026-12-21-design-pick.md) | 디자인 제출 서버의 대기 방식 실측(질문 도구가 제출 알림을 막음)과 휴대폰 접근 수단 조사 | v2.15.0 반영 |
 | [decisions.md](decisions.md) | durable 결정·금지사항 레지스트리 | 상시 갱신 |

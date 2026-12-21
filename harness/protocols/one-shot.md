@@ -83,6 +83,9 @@ npm run harness:approve -- --unit docs/raw/feature/<slug> --quote "<사용자의
 - **ADR 필요:** `$adr-helper` 정본으로 ADR을 `proposed`까지 작성한 뒤, PRD·ADR **통합 사전
   승인**을 `--adr --transport one-shot`으로 자동 부여한다.
 
+화면 결정이 나오면 `$design-pick`의 서버를 띄우지 않는다(제출할 사람이 없어 세션이 멈춘다). 기존 화면 패턴으로
+풀리면 그대로 진행하고 `notes.md`에 이유 1줄을 남기며, 배치가 실제로 다투면 정지 조건으로 본다. 구현 중에도 같다.
+
 bugfix/chore는 PRD/ADR 승인축이 없다. 이 Phase를 건너뛴다(bugfix는 `bugfix.md`, chore는
 notes-only).
 
