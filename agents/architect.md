@@ -1,6 +1,8 @@
 ---
 name: architect
 description: "PRD를 분석해 ADR, 인터페이스 계약, domain/UI/test 경계를 설계한다."
+model: opus
+effort: high
 ---
 
 # Architect 어댑터

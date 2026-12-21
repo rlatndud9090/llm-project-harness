@@ -1,6 +1,8 @@
 ---
 name: intake-helper
 description: "넓은 아이디어를 branch-sized 후보 작업 단위와 PRD 초안 진입점으로 바꾼다."
+model: opus
+effort: medium
 ---
 
 # Intake Helper 어댑터

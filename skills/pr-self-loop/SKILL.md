@@ -80,7 +80,7 @@ Codex 자동 리뷰를 **격리된 리뷰어 에이전트의 자체 리뷰**로 
 
 ### 1. 라운드 (Workflow 1회 = find + verify)
 - diff 표면별 **다중 렌즈 finder**(격리·high effort)가 `git diff <base>...HEAD`를 직접 읽어 결함을 낸다.
-- 각 finding을 **독립 적대 verify**(medium effort, refute-first)로 검증 → REFUTED 탈락.
+- 각 finding을 **지적별 독립 verify**(opus medium, refute-first)로 검증 → REFUTED 탈락.
 - `file:line`로 dedup, 심각도(BLOCKER/COSMETIC)로 분류.
 - 반환: `{ blockers: [...], cosmetics: [...] }`.
 
@@ -149,7 +149,8 @@ self-review가 Codex 리뷰보다 정확도·깊이·퀄리티가 떨어지는 �
 - **격리 위임(O1).** finder/verify가 diff를 자기 컨텍스트에서 읽는다 — 멀티라운드 내내 살아야 하는 메인
   루프 컨텍스트에 파일 덤프를 쌓지 않는다.
 - **HEAD 동적(O2).** `git diff <base>...HEAD`라 라운드마다 같은 scriptPath 재실행, SHA 갱신·재작성 없음.
-- **effort 배분(O3).** finder `high`(recall), verify `medium`(precision), 값싼 기계적 렌즈는 `low`.
+- **모델·effort 배분(O3).** finder opus `high`(recall), verify opus `medium`(precision). 값싼 기계적 렌즈는
+  LENSES 항목에 `model: 'sonnet', effort: 'medium'`을 줘 낮춘다. haiku·`low`는 쓰지 않는다. 기준: `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md` §2.
 - **표면 한정(O4).** 렌즈는 실제 변경 파일만 담당. 안 건드린 영역엔 렌즈를 안 붙인다.
 - **COSMETIC로 루프 안 늘림(O5).** 사소한 지적이 dry를 리셋하지 못하게 해 **라운드 수 자체를 최소화**한다
   (사용자 지시의 핵심 효율 레버). 배치는 수렴 후 딱 1회.

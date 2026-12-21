@@ -61,6 +61,19 @@ function main() {
     "사전 승인된 구현은 feature-develop, PR 차례면 make-pr로 진입합니다.",
   );
 
+  // 모델·effort 라우팅. 플러그인은 세션 모델을 설정할 수 없어(lph-init이 소비 settings에 기본값을
+  // 넣는다) 위임 티어 규칙만 여기서 상시 안내한다. 정본은 harness/guides/model-routing.md.
+  const routingGuide = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "harness", "guides", "model-routing.md");
+  lines.push(
+    `모델·effort 라우팅(정본 ${routingGuide}): 하네스 권장 세션 기본은 Opus 5.5 + high.`,
+    "Agent 위임·Workflow agent()에는 model·effort를 명시하고 opus·sonnet만 쓴다(haiku·low·max 금지, 애매하면 한 단계 위).",
+    "단 lph 역할 에이전트(architect·reviewer·researcher 등)는 frontmatter 고정값을 쓰므로 생략하고, 의도적으로 올릴 때만 준다(예: 계획 확정 직전 reviewer xhigh).",
+    "- opus xhigh: 적대적 검증·최종 판정·원인 모를 디버깅·되돌리기 어려운 설계·중요한 계획서 확정",
+    "- opus high: 다파일 구현·리뷰 finder·설계/계획/종합 · opus medium: 범위 정해진 구현·코드 읽기·지적별 일반 검증",
+    "- sonnet high: 테스트 작성·넓은 조사(\"웹 검색으로 최신 확인, 학습 지식 의존 금지\" 명시)·긴 실행(\"끝까지 완료\" 명시) · sonnet medium: 수집·정형 수정·검사 실행",
+    "티어는 fan-out 폭과 별개다 — 위임 비용 규율(명백히 작으면 메인 직접)은 그대로.",
+  );
+
   // 이미 전용 워크트리 안(격리됨)이면 kickoff이 재격리하지 않도록 미리 신호한다. remote-control
   // --spawn worktree는 on-demand 세션마다 워크트리를 만들어 세션이 시작부터 격리돼 있는데,
   // 그 상태에서 kickoff이 EnterWorktree로 "다시" 격리하려 들면 도구가 "이미 워크트리 세션"이라

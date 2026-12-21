@@ -1,6 +1,8 @@
 ---
 name: reviewer
 description: "작성 중인 PRD/ADR을 지속 검토해 모호함, 누락, 모순을 찾는다."
+model: opus
+effort: high
 ---
 
 # Reviewer 어댑터

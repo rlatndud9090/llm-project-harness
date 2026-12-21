@@ -26,6 +26,34 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-21 v2.14.0 model-routing-defaults
+
+**배경.** 세션은 Opus 5.5 + high, ultracode 워크플로는 opus·sonnet을 단계별 effort로 섞고, 중요한 계획은 xhigh로
+다지는 권장안을 소비 프로젝트의 기본 동작으로 만든다. 플러그인은 세션 모델·effort를 직접 설정할 수 없으므로
+(manifest에 필드가 없고 SessionStart 훅은 안내만 주입한다) 기본값은 소비 레포 설정에, 위임 티어는 에이전트
+frontmatter와 훅 안내에 둔다. 결정 기록은 `docs/provider/decisions.md` D-49.
+
+**변경.**
+- **새 가이드 `harness/guides/model-routing.md`(정본).** 세션 기본값, opus·sonnet 위임 라우팅표(haiku·`low`·`max`
+  미사용), 중요한 계획의 xhigh 사용법, 역할 에이전트 고정값, 설정 우선순위(프로젝트 설정 > 개인 설정, 환경변수
+  `ANTHROPIC_MODEL`·`CLAUDE_CODE_EFFORT_LEVEL`이 최우선)를 담는다.
+- **`lph-init`이 세션 모델 기본값을 기입.** `.claude/settings.json`에 `model: "opus"`와
+  `modelSettings["claude-opus-5-5"].effortLevel: "high"`를 비어 있는 자리에만 넣는다. 이미 있는 `model`·effort는
+  덮지 않고, 모양이 예상 밖이거나 top-level `effortLevel`이 있으면 경고만 남긴다. `--no-model-defaults`로 끈다.
+  기본값은 v2.14.0을 처음 넘어오는 실행에서 한 번만 채워, 옵트아웃이 이후 재실행에도 유지된다. effort를 top-level `effortLevel`이
+  아니라 `modelSettings`에 넣는 이유는 문서상 5.5 세대에서 top-level 값이 무시될 수 있어서다.
+- **역할 에이전트 11종에 `model`·`effort` 고정.** architect·designer·prd-writer·reviewer·domain-engineer·ui-engineer는
+  opus high, intake-helper는 opus medium, researcher·test-engineer·integrator·unit-planner는 sonnet high.
+- **SessionStart 훅이 라우팅표 요지를 주입.** `.harness.json`이 있는 세션에서만, 몇 줄로. fan-out 폭 규율(위임
+  비용)은 그대로라는 점도 함께 적는다.
+- **스킬·프로토콜 정렬.** session-start "위임 비용"과 feature-develop가 가이드를 가리키고 위임 시 model·effort를
+  명시하게 한다. prd-helper·adr-helper는 되돌리기 어려운 계획이면 사전 승인 직전 검토 한 번만 `reviewer`를
+  xhigh로 돌린다. pr-self-loop 템플릿은 finder opus high, verify opus medium을 명시하고, 기계적 렌즈는 `low`
+  대신 sonnet medium으로 바꾼다.
+
+**소비자 조치: `/lph-init` 재실행** (배선 — `.claude/settings.json`에 모델 기본값 추가. 원치 않으면
+`/lph-init --no-model-defaults`). 커밋하면 이 값이 팀원 개인 설정의 `model`보다 우선한다. 개인적으로 바꾸려면 `.claude/settings.local.json`이나 `/model`·`/effort`를 쓴다. 옵트아웃한 뒤의 재실행은 빈 자리를 다시 채우지 않는다.
+
 ## 2026-12-17 v2.13.0 design-lane-two-stage
 
 **배경.** adr-helper 디자인 결정 레인은 러프 시안 하나로 배치와 시각 디테일을 한꺼번에 승인받았다. 그래서

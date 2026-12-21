@@ -216,6 +216,29 @@ describe("init knowledge wiring", () => {
   });
 });
 
+describe("session-start model routing lines", () => {
+  it("points harness sessions at the routing guide", () => {
+    withProject((projectRoot) => {
+      adopt(projectRoot);
+      const out = sessionStart(projectRoot);
+      expect(out).toContain("harness/guides/model-routing.md");
+      expect(out).toContain("Opus 5.5 + high");
+      // the guide path is printed resolved (hook stdout does not expand ${CLAUDE_PLUGIN_ROOT})
+      expect(out).not.toContain("${CLAUDE_PLUGIN_ROOT}");
+      const guidePath = /정본 (\S+model-routing\.md)/.exec(out)?.[1];
+      expect(guidePath && fs.existsSync(guidePath)).toBe(true);
+      // role agents keep their pinned frontmatter unless deliberately raised
+      expect(out).toContain("frontmatter 고정값");
+    });
+  });
+
+  it("stays silent outside a harness project", () => {
+    withProject((projectRoot) => {
+      expect(sessionStart(projectRoot)).toBe("");
+    });
+  });
+});
+
 describe("session-start knowledge line", () => {
   it("is silent about knowledge normally", () => {
     withProject((projectRoot) => {

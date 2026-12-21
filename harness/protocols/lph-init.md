@@ -14,7 +14,10 @@
   - `.harness.json` — 플러그인이 키로 삼는 **루트 플래그**(적용 표식 + 버전). 이 파일이
     있어야 플러그인의 SessionStart 훅과 consumer-mode 게이트가 발동한다.
   - `.claude/settings.json` — 네이티브 플러그인 활성화(`extraKnownMarketplaces` +
-    `enabledPlugins`). 다른 키는 보존하고 두 키만 additive로 병합한다.
+    `enabledPlugins`)와 세션 모델 기본값(`model: "opus"` +
+    `modelSettings["claude-opus-5-5"].effortLevel: "high"`). 다른 키는 보존하고, 모델 기본값은
+    해당 자리가 비어 있을 때만 넣는다(`--no-model-defaults`로 끔). 근거·우선순위는
+    `harness/guides/model-routing.md`.
   - `.github/workflows/harness.yml` — CI 게이트(공용 composite action 호출).
   - docs 스캐폴드(`AGENTS.md`, `docs/raw/README.md`, `docs/wiki/index.md`).
   - (opt-in) git 훅(`pre-commit`·`commit-msg`).
@@ -43,7 +46,10 @@ Claude Code에서 마켓플레이스를 등록하고 플러그인을 켠 뒤, �
 `/lph-init`(엔진: `scripts/harness/init.mjs`)이 하는 일:
 
 - `.harness.json` 루트 플래그 생성(현재 하네스 버전 기록).
-- `.claude/settings.json`에 마켓플레이스 + `enabledPlugins` additive 병합(없으면 생성).
+- `.claude/settings.json`에 마켓플레이스 + `enabledPlugins` additive 병합(없으면 생성). 세션 모델
+  기본값(Opus + effort high)도 비어 있는 자리에만 넣는다. 이미 고른 `model`·effort는 덮지 않고,
+  `--no-model-defaults`면 넣지 않는다. 기본값은 v2.14.0을 처음 넘어오는 실행에서만 채우므로, 한 번
+  옵트아웃하면 이후 재실행도 다시 채우지 않는다.
 - `.github/workflows/harness.yml` 생성(없을 때만).
 - 없을 때만 생성하는 프로젝트 소유 항목:
 

@@ -83,7 +83,7 @@ A consuming project should look like this:
 ```txt
 app-project/
   .harness.json                   Root flag (adoption marker + plugin version)
-  .claude/settings.json           Plugin enablement (marketplace + enabledPlugins)
+  .claude/settings.json           Plugin enablement (marketplace + enabledPlugins) + session model defaults
   .github/workflows/harness.yml   CI gate (calls the shared composite action)
   docs/raw/                       Project-owned raw PRD/ADR/notes
   docs/wiki/                      Project-owned thin wiki index

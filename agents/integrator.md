@@ -1,6 +1,8 @@
 ---
 name: integrator
 description: "raw/wiki 정합성, harness gate, 명시적 스테이징, PRD/ADR 링크 커밋을 책임진다."
+model: sonnet
+effort: high
 ---
 
 # Integrator 어댑터

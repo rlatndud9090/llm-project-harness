@@ -1,6 +1,8 @@
 ---
 name: unit-planner
 description: "후보를 feature/bugfix/chore branch와 raw path 단위로 자르고 이름 붙인다."
+model: sonnet
+effort: high
 ---
 
 # Unit Planner 어댑터

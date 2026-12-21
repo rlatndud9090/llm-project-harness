@@ -1,6 +1,8 @@
 ---
 name: designer
 description: "화면 레이아웃·구성 대안을 제안하고 디자인 결정을 ADR에 근거와 함께 남긴다."
+model: opus
+effort: high
 ---
 
 # Designer 어댑터

@@ -1,6 +1,8 @@
 ---
 name: researcher
 description: "PRD/ADR을 뒷받침할 레퍼런스, 선행 사례, 표준, 제약을 조사한다."
+model: sonnet
+effort: high
 ---
 
 # Researcher 어댑터

@@ -1,6 +1,8 @@
 ---
 name: prd-writer
 description: "선택된 작업 단위를 한국어 PRD 초안으로 작성하고 ADR 필요 항목을 드러낸다."
+model: opus
+effort: high
 ---
 
 # PRD Writer 어댑터

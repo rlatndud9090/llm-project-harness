@@ -9,7 +9,7 @@
 - 결정이 폐기되면 항목을 지우지 않고 "폐기됨"으로 표시한다.
 - 이 저장소의 사용자는 하네스 소유자 한 사람이다. "사용자 결정"은 그 사람이 직접 내린 결정이다.
 
-목차: 1 배포·플러그인(D-01~11) / 2 CI(D-12~14) / 3 승인 정책(D-15~23) / 4 격리·PR 가드(D-24~28) / 5 세션 UX(D-29~30) / 6 지식 계층(D-31~34) / 7 위키(D-35~37) / 8 리뷰·가이드·토큰(D-38~41, D-47) / 9 작업 방식(D-42~46) / 10 디자인 레인(D-48)
+목차: 1 배포·플러그인(D-01~11) / 2 CI(D-12~14) / 3 승인 정책(D-15~23) / 4 격리·PR 가드(D-24~28) / 5 세션 UX(D-29~30) / 6 지식 계층(D-31~34) / 7 위키(D-35~37) / 8 리뷰·가이드·토큰(D-38~41, D-47) / 9 작업 방식(D-42~46) / 10 디자인 레인(D-48) / 11 모델 라우팅(D-49)
 
 ---
 
@@ -58,7 +58,7 @@
 <a id="d-06"></a>
 ### D-06 소비 레포 발자국은 얇은 배선만
 
-- 결정: 소비 레포에는 `.harness.json`, `.claude/settings.json`(마켓플레이스와 enabledPlugins), CI 워크플로(composite action 호출), docs 스캐폴드만 둔다. 엔진 사본, 심링크, devDependency는 두지 않는다. `.harness.json`의 존재가 플러그인의 SessionStart·PreToolUse 훅을 켜는 키다.
+- 결정: 소비 레포에는 `.harness.json`, `.claude/settings.json`(마켓플레이스와 enabledPlugins, v2.14.0부터 빈 자리의 세션 모델 기본값 — D-49), CI 워크플로(composite action 호출), docs 스캐폴드만 둔다. 엔진 사본, 심링크, devDependency는 두지 않는다. `.harness.json`의 존재가 플러그인의 SessionStart·PreToolUse 훅을 켜는 키다.
 - 근거: `.harness.json`이 없는 무관한 레포를 전역 플러그인이 침범하지 않게 하고, 소비자에게 엔진 버전 결합을 만들지 않기 위해서다.
 - 시점: 2026-08-08, v2.0.0
 - 재론: 배선을 늘리는 제안은 D-07과 함께 검토한다. 소비자 앱 코드를 수정해야 하는 안(예: 탭 제목 주입)은 이 원칙 때문에 기각한 전례가 있다([session-bottleneck](research/2026-12-16-session-bottleneck.md) P3).
@@ -230,7 +230,7 @@
 <a id="d-26"></a>
 ### D-26 `lph-init`은 소비 레포에 `worktree.bgIsolation`을 심지 않는다
 
-- 결정: init은 `.claude/settings.json`에 마켓플레이스와 `enabledPlugins` 두 키만 additive로 쓰고 워크트리 키는 건드리지 않는다. 회귀 테스트가 재주입을 봉인한다.
+- 결정: init은 `.claude/settings.json`에 마켓플레이스와 `enabledPlugins`를 additive로 쓰고 워크트리 키는 건드리지 않는다. 회귀 테스트가 재주입을 봉인한다. v2.14.0부터 세션 모델 기본값(`model`, `modelSettings`)도 비어 있는 자리에만 쓴다(D-49). 워크트리 키 금지는 그대로다.
 - 근거: kickoff이 "세션은 워크트리로 격리돼 있어야 한다"로 못 박힌 뒤(D-27), 그 격리를 무력화하는 `bgIsolation: none`을 같은 하네스가 심는 것은 정면 충돌이다. 옛 주입은 additive라 이미 심긴 레포에서는 자동 제거되지 않으므로 수동 삭제가 필요하다(reconcile 2.9.0 산출물 조치, doctor가 잔존을 감지).
 - 시점: 2026-09-03, v2.9.0
 - 재론: 없음. 이전의 "init이 `none`을 심는다"(2026-07-05)는 폐기됨.
@@ -436,6 +436,18 @@
 - 근거: 러프 시안 하나로 배치와 시각 디테일을 한꺼번에 승인하면 승인된 시안과 실제 구현 모양이 크게 어긋나 구현 뒤 재수정이 반복됐다. 배치는 싸고 빠르게 먼저 굳히고, 고른 골격만 실제 디자인 재료로 다시 그려 구현 전에 각을 맞춘다. 두 단계 모두 기존 원칙(템플릿 `cp` 후 채우기 구역만 편집, 자기완결, Claude 아티팩트 금지, 요약 복사로 루프 닫기)을 따른다.
 - 시점: 2026-12-17, v2.13.0
 - 재론: 단계를 다시 하나로 합치거나 3.5b 목업을 중립 톤으로 되돌리는 안은 같은 재수정 반복을 부르므로 재론하지 않는다. **보류 아이디어: design-pick 로컬 제출 서버**(브라우저에서 제출하면 로컬 서버가 결과를 CLI 세션으로 자동 전달해 복사·붙여넣기를 없애는 안). 대기 중 턴 종료 방식, 곧 D-29의 `AskUserQuestion` 종료와 백그라운드 명령 종료 알림이 어떻게 상호작용하는지를 실측한 뒤에만 다시 검토한다.
+
+---
+
+## 11. 모델 라우팅
+
+<a id="d-49"></a>
+### D-49 세션 기본은 Opus 5.5 + high, 위임은 opus·sonnet 라우팅표, 정본은 `model-routing.md`
+
+- 결정: 하네스를 쓰는 세션의 기본은 Opus 5.5 + effort `high`다. 위임(`Agent`, `Workflow` `agent()`)은 opus·sonnet만 쓰고 단계 성격에 따라 effort를 고른다(xhigh=적대 검증·최종 판정·원인 불명 디버깅·되돌리기 어려운 설계·중요한 계획 확정, high=다파일 구현·리뷰 finder·계획·종합, medium=범위가 정해진 구현·코드 읽기, sonnet high=테스트 작성·넓은 조사·긴 실행, sonnet medium=기계적 작업). haiku·`low`·`max`는 쓰지 않는다. 정본은 `harness/guides/model-routing.md`이고, 세 곳이 이를 따른다. ① `lph-init`이 소비 `.claude/settings.json`에 `model: "opus"`와 `modelSettings["claude-opus-5-5"].effortLevel: "high"`를 비어 있는 자리에만 넣는다(`--no-model-defaults`로 끔, 기존 값은 덮지 않음). ② 역할 에이전트 11종의 frontmatter에 `model`·`effort`를 고정한다. ③ SessionStart 훅이 라우팅표 요지를 상시 주입한다. 계획 스킬(prd-helper·adr-helper)에는 frontmatter effort를 걸지 않고, 중요한 계획일 때 사전 승인 직전 검토 한 번만 `reviewer`를 xhigh로 돌린다.
+- 근거: 사용자가 공유한 권장안(세션 Opus 5.5 high, ultracode 워크플로는 opus·sonnet 혼합, 중요한 계획은 xhigh)을 소비 프로젝트의 기본 동작으로 만들기 위해서다. 플러그인은 세션 모델·effort를 설정할 수 없다(manifest에 그런 필드가 없고 SessionStart 훅은 컨텍스트 주입만 한다). 그래서 기본값은 소비 레포 설정에, 위임 티어는 에이전트 frontmatter와 훅 안내에 둔다. 설정 키를 더할 뿐 엔진 사본·shim이 아니므로 D-06·D-07과 충돌하지 않는다. 기본값은 v2.14.0을 처음 넘어올 때 한 번만 채워 옵트아웃을 유지한다(플래그에 새 키를 두지 않는다, D-08). effort를 top-level `effortLevel`이 아니라 `modelSettings`에 넣는 것은 문서상 5.5 세대에서 top-level 값이 무시될 수 있어서다. 프로젝트 설정 기입(①)과 에이전트 고정(②)은 사용자가 직접 골랐다. 계획 스킬 frontmatter `effort: xhigh`는 인터뷰 왕복 턴까지 xhigh가 걸려 비용·지연이 커서 고르지 않았다.
+- 시점: 2026-12-21, v2.14.0
+- 재론: 모델 세대가 바뀌면 `model-routing.md`와 `init.mjs`의 모델 ID(`claude-opus-5-5`)를 함께 올린다. 플러그인이 세션 기본값을 직접 설정하는 공식 수단이 생기면 ① 이전을 검토한다. 라우팅을 훅이나 게이트로 기계 강제하는 안은 D-23·D-42에 따라 하지 않는다.
 
 ---
 

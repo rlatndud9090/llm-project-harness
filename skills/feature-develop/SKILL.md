@@ -64,6 +64,10 @@ ClaudeCode에서는 role 체인을 자기 도구로 실행한다(공용 절차�
 - 태스크가 많거나 구현→테스트→검증을 태스크별 파이프라인으로 조율하려면 native
   `Workflow`(ultracode)로 동적 fan-out 한다(초기 빌드용 선택 가속기 — 피드백 라운드에는 원칙적으로
   쓰지 않는다. 예외는 프로토콜 Phase 0.6 "빌드 중 피드백 처리").
+- `Agent` 위임과 `Workflow`의 `agent()`에는 `model`·`effort`를 명시한다. 기준은
+  `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md` §2다(예: 다파일 구현 opus high, 범위가 정해진
+  태스크 구현 opus medium, 테스트 작성 sonnet high, 적대적 검증 opus xhigh). 역할 에이전트는 frontmatter에
+  값이 고정돼 있어 따로 주지 않아도 된다.
 - 테스트·서버 같은 장시간 명령은 프로토콜 Phase 3 "장시간 명령 규약"을 따른다.
 - 사용자의 제품 판단이 필요한 결정은 숨기지 말고 (메인 루프에서) `AskUserQuestion`으로 묻는다.
 - 구조가 복잡하거나 교차 조율이 필요하면 `/team`으로도 가속할 수 있다(선택).

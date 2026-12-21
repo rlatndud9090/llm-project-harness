@@ -9,7 +9,8 @@ import { findHarnessRoot, parseArgs, pathExists, readText, toPosix } from "./lib
 // 설치에서 이관한다(retrofit). 하네스 엔진(scripts/harness/*.mjs)은 오직 플러그인
 // (이 저장소) 안에만 있고, 소비 저장소에는 얇은 배선만 남는다:
 //   - `.harness.json`        : 플러그인이 키로 삼는 루트 플래그(적용 표식 + 버전)
-//   - `.claude/settings.json`: 네이티브 플러그인 활성화(마켓플레이스 + enabledPlugins)
+//   - `.claude/settings.json`: 네이티브 플러그인 활성화(마켓플레이스 + enabledPlugins)와
+//     세션 모델 기본값(model + modelSettings effort, `--no-model-defaults`로 끔)
 //   - `.github/workflows/harness.yml` : CI 게이트(공용 composite action 호출)
 //   - docs 스캐폴드(AGENTS.md, docs/raw/README.md, docs/wiki/index.md)
 //   - (opt-in) git 훅(pre-commit·commit-msg)
@@ -24,6 +25,7 @@ const args = parseArgs(process.argv.slice(2));
 const dryRun = Boolean(args["dry-run"]);
 const retrofit = Boolean(args.retrofit);
 const installHooks = !args["no-git-hooks"];
+const modelDefaults = !args["no-model-defaults"];
 const reportPath = typeof args.report === "string" ? path.resolve(projectRoot, args.report) : null;
 
 // 마켓플레이스/활성화 식별자: `.harness.json`의 `harness` 값과 소비 레포
@@ -35,6 +37,18 @@ const MARKETPLACE_REPO = "rlatndud9090/llm-project-harness";
 // (Claude Code는 `plugin.json`의 `name`을 prefix로 쓴다). 활성화 키(MARKETPLACE_NAME)와
 // 별개라, 여기만 짧게 두면 마켓플레이스/활성화 배선을 건드리지 않고 prefix만 짧아진다.
 const PLUGIN_NAME = "lph";
+
+// 세션 모델·effort 기본값. 정본은 harness/guides/model-routing.md §1 — 값을 바꾸면 거기부터.
+// effort는 top-level `effortLevel`이 아니라 `modelSettings[<모델 ID>].effortLevel`에 넣는다
+// (Claude Code 문서상 5.5 세대 모델에는 top-level effortLevel이 무시될 수 있다). 키가 모델 ID라
+// `opus` 별칭이 다음 세대로 넘어가면 이 ID도 함께 올려야 effort가 계속 걸린다.
+const DEFAULT_MODEL = "opus";
+const DEFAULT_EFFORT_MODEL_ID = "claude-opus-5-5";
+const DEFAULT_EFFORT_LEVEL = "high";
+// 모델 기본값은 이 버전을 "넘어올 때" 한 번만 채운다. 마지막 정합 버전(.harness.json version)이
+// 이미 이 버전 이상이면, 빈 자리는 사용자가 지웠거나 `--no-model-defaults`로 뺀 의도로 보고
+// 다시 채우지 않는다(옵트아웃 유지 — 플래그 스키마에 새 키를 두지 않는다, D-08).
+const MODEL_DEFAULTS_SINCE = "2.14.0";
 
 // AGENTS.md LLM-HARNESS 마커 블록. 지식 계층 조회 줄(brief)을 포함한다 — 마커가 이미 있는
 // AGENTS.md에는 retrofit 여부와 무관하게 이 블록만 재작성해(멱등) 재실행으로 새 줄이 반영된다.
@@ -62,6 +76,10 @@ const migrations = [];
 const residuals = [];
 
 const harnessVersion = readHarnessVersion();
+// ensureHarnessFlag가 version을 올리기 전에 마지막 정합 버전을 잡아 둔다.
+const priorReconciledVersion = readPriorReconciledVersion();
+const applyModelDefaultsNow =
+  modelDefaults && !(priorReconciledVersion && !isOlderVersion(priorReconciledVersion, MODEL_DEFAULTS_SINCE));
 
 migrateOldInstall();
 ensureHarnessFlag();
@@ -122,11 +140,16 @@ function ensureHarnessFlag() {
   }
 }
 
-// ─── .claude/settings.json 네이티브 플러그인 활성화 ──────────────────────────
-// 소비 저장소가 이 마켓플레이스를 알고 플러그인을 켜도록, 두 키만 additive로 넣는다:
+// ─── .claude/settings.json 네이티브 플러그인 활성화 + 세션 모델 기본값 ────────
+// 소비 저장소가 이 마켓플레이스를 알고 플러그인을 켜도록 두 키를 additive로 넣는다:
 //   extraKnownMarketplaces["llm-project-harness"] = { source: { source:"github", repo } }
 //   enabledPlugins["llm-project-harness"] = true
-// 그 외 키·값은 전부 보존한다(파괴적 병합 금지).
+// 그리고 `--no-model-defaults`가 아니고 MODEL_DEFAULTS_SINCE를 처음 넘어오는 실행이면 세션
+// 기본값(Opus + high)을 "비어 있을 때만" 넣는다:
+//   model = "opus"                                  (model 키가 없을 때만)
+//   modelSettings["claude-opus-5-5"].effortLevel = "high"  (그 항목에 effortLevel이 없을 때만)
+// 사용자가 이미 고른 값은 절대 덮어쓰지 않는다. 그 외 키·값도 전부 보존한다(파괴적 병합 금지).
+// worktree 키(bgIsolation 등)는 쓰지 않는다 — 격리는 Claude Code 기본값에 맡긴다.
 function ensureClaudeSettings() {
   const settingsPath = path.join(projectRoot, ".claude", "settings.json");
   const rel = relative(settingsPath);
@@ -138,7 +161,8 @@ function ensureClaudeSettings() {
       extraKnownMarketplaces: { [MARKETPLACE_NAME]: desiredMarketplace },
       enabledPlugins: { [MARKETPLACE_NAME]: true },
     };
-    operations.push(`create ${rel} (marketplace + enabledPlugins)`);
+    const added = applyModelDefaultsNow ? applyModelDefaults(settings, rel) : [];
+    operations.push(`create ${rel} (${["marketplace + enabledPlugins", ...added].join(" + ")})`);
     if (!dryRun) {
       fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
       writeJsonFile(settingsPath, settings);
@@ -165,18 +189,65 @@ function ensureClaudeSettings() {
 
   const marketplaceOk = JSON.stringify(marketplaces[MARKETPLACE_NAME]) === JSON.stringify(desiredMarketplace);
   const enabledOk = enabled[MARKETPLACE_NAME] === true;
-  if (marketplaceOk && enabledOk) {
-    operations.push(`kept ${rel} (already wired)`);
-    return;
-  }
 
   const next = {
     ...settings,
     extraKnownMarketplaces: { ...marketplaces, [MARKETPLACE_NAME]: desiredMarketplace },
     enabledPlugins: { ...enabled, [MARKETPLACE_NAME]: true },
   };
-  operations.push(`merge ${rel} (marketplace + enabledPlugins)`);
+  const added = applyModelDefaultsNow ? applyModelDefaults(next, rel) : [];
+
+  if (marketplaceOk && enabledOk && added.length === 0) {
+    operations.push(`kept ${rel} (already wired)`);
+    return;
+  }
+
+  const parts = [];
+  if (!marketplaceOk || !enabledOk) parts.push("marketplace + enabledPlugins");
+  parts.push(...added);
+  operations.push(`merge ${rel} (${parts.join(" + ")})`);
   if (!dryRun) writeJsonFile(settingsPath, next);
+}
+
+// settings 객체에 세션 모델 기본값을 비어 있는 자리에만 채운다(제자리 변경). 넣은 항목 라벨을
+// 돌려준다. 기존 값이 예상 밖 모양이면(modelSettings가 객체가 아님 등) 건드리지 않고 경고만 남긴다.
+function applyModelDefaults(settings, rel) {
+  const added = [];
+  if (settings.model === undefined) {
+    settings.model = DEFAULT_MODEL;
+    added.push(`model=${DEFAULT_MODEL}`);
+  }
+
+  // top-level effortLevel이 있으면 그게 사용자의 effort 의도다. 모델별 값을 더하면 5.5 세대에선
+  // 그 의도를 조용히 밀어내므로 넣지 않고 옮기라고만 알린다.
+  if (settings.effortLevel !== undefined) {
+    warnings.push(
+      `${rel}에 top-level effortLevel이 있어 effort 기본값을 넣지 않았습니다. Opus 5.5 등 5.5 세대에는 무시될 수 있으니 modelSettings["${DEFAULT_EFFORT_MODEL_ID}"].effortLevel로 옮기세요.`,
+    );
+    return added;
+  }
+  if (settings.modelSettings !== undefined && !isPlainObject(settings.modelSettings)) {
+    warnings.push(
+      `${rel}의 modelSettings가 객체가 아니라 effort 기본값을 넣지 않았습니다. 필요하면 modelSettings["${DEFAULT_EFFORT_MODEL_ID}"].effortLevel="${DEFAULT_EFFORT_LEVEL}"을 손으로 넣으세요.`,
+    );
+    return added;
+  }
+  const modelSettings = settings.modelSettings ?? {};
+  const entry = modelSettings[DEFAULT_EFFORT_MODEL_ID];
+  if (entry !== undefined && !isPlainObject(entry)) {
+    warnings.push(
+      `${rel}의 modelSettings["${DEFAULT_EFFORT_MODEL_ID}"]가 객체가 아니라 effort 기본값을 넣지 않았습니다.`,
+    );
+    return added;
+  }
+  if (entry === undefined || entry.effortLevel === undefined) {
+    settings.modelSettings = {
+      ...modelSettings,
+      [DEFAULT_EFFORT_MODEL_ID]: { ...(entry ?? {}), effortLevel: DEFAULT_EFFORT_LEVEL },
+    };
+    added.push(`${DEFAULT_EFFORT_MODEL_ID} effort=${DEFAULT_EFFORT_LEVEL}`);
+  }
+  return added;
 }
 
 // ─── CI 게이트 워크플로 ──────────────────────────────────────────────────────
@@ -761,6 +832,29 @@ function printSummary() {
 
 function writeJsonFile(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+// 마지막 정합 버전(.harness.json version). 플래그가 없거나 읽을 수 없으면 null(첫 도입으로 본다).
+function readPriorReconciledVersion() {
+  try {
+    const flag = JSON.parse(fs.readFileSync(path.join(projectRoot, ".harness.json"), "utf8"));
+    return isPlainObject(flag) && typeof flag.version === "string" ? flag.version : null;
+  } catch {
+    return null;
+  }
+}
+
+// 순수 숫자 dotted 버전 비교: a < b면 true. 파싱 불가면 true(옛 설치로 보고 기본값을 채운다).
+function isOlderVersion(a, b) {
+  const pa = String(a).split(".").map(Number);
+  const pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (Number.isNaN(x) || Number.isNaN(y)) return true;
+    if (x !== y) return x < y;
+  }
+  return false;
 }
 
 function isPlainObject(value) {

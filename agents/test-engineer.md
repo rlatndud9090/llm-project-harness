@@ -1,6 +1,8 @@
 ---
 name: test-engineer
 description: "수용 기준을 테스트 전략으로 바꾸고 Vitest, UI smoke, harness gate를 검증한다."
+model: sonnet
+effort: high
 ---
 
 # Test Engineer 어댑터

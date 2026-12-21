@@ -28,6 +28,10 @@
 
 ---
 
+## 2.14.0
+
+- (배선) `/lph-init` 재실행으로 `.claude/settings.json`에 세션 모델 기본값(`model: "opus"`, `modelSettings["claude-opus-5-5"].effortLevel: "high"`)이 비어 있는 자리에만 들어간다. 이미 고른 값은 그대로 두며, 팀이 원치 않으면 `/lph-init --no-model-defaults`로 재실행한다. 커밋하면 이 값이 팀원 개인 설정의 `model`보다 우선한다. 개인적으로 바꾸려면 `.claude/settings.local.json`이나 `/model`·`/effort`를 쓴다. 옵트아웃한 뒤의 재실행은 빈 자리를 다시 채우지 않는다.
+
 ## 2.13.0
 
 - (없음)

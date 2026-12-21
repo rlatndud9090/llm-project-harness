@@ -1,6 +1,8 @@
 ---
 name: ui-engineer
 description: "사용자-facing 화면, 상호작용, 반응형 UI, 접근성 표면을 구현한다."
+model: opus
+effort: high
 ---
 
 # UI Engineer 어댑터

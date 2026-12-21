@@ -60,6 +60,9 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
   `researcher` 1개를 쓴다. 리뷰 방식·종료 조건은 프로토콜 Phase 4를 따르고, 격리 `reviewer`를 쓸
   때는 1개로 한정해 라운드마다 새로 띄우지 않는다. ultracode가 켜져 있어도 이 단계에서 다단
   `Workflow`는 띄우지 않는다.
+- 계획이 되돌리기 어려운 결정(데이터 계약·아키텍처·외부 노출)을 담으면, 사전 승인을 묻기 직전 검토
+  한 번만 `reviewer`를 `effort: xhigh`로 돌린다(세션 전체를 올리지 않는다). 인터뷰 왕복에는 필요 없다.
+  기준: `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md` §3.
 - `$deep-interview`가 설치돼 있으면 그 스킬을 먼저 쓰고, 없을 때만 `AskUserQuestion`을 기본 질문 도구로 쓴다.
 
 ## Claude Code — 단계 핸드오프 종료 (필수)

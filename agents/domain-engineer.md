@@ -1,6 +1,8 @@
 ---
 name: domain-engineer
 description: "앱 핵심 상태, 규칙, 데이터 계약, 테스트 가능한 도메인 로직을 구현한다."
+model: opus
+effort: high
 ---
 
 # Domain Engineer 어댑터

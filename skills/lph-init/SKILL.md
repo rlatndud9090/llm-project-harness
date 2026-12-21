@@ -18,6 +18,8 @@ description: "소비 프로젝트를 LLM Project Harness 플러그인에 적용�
 
 - `.harness.json` — 플러그인이 키로 삼는 루트 플래그(적용 표식 + **마지막 정합 버전**).
 - `.claude/settings.json` — `extraKnownMarketplaces` + `enabledPlugins` additive 병합(다른 키 보존).
+  세션 모델 기본값(`model: "opus"`, `modelSettings["claude-opus-5-5"].effortLevel: "high"`)은 비어 있을
+  때만 넣는다. 팀이 원치 않으면 `--no-model-defaults`. 정본: `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md`.
 - `.github/workflows/harness.yml` — CI 게이트(공용 composite action 호출).
 - docs 스캐폴드 — `AGENTS.md`, `docs/raw/README.md`, `docs/wiki/index.md`(없을 때만).
 - 지식 계층 — 신규 스캐폴드만 `docs/knowledge` 마커를 시드하고(retrofit은 안 만든다), `AGENTS.md`

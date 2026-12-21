@@ -131,7 +131,10 @@ const perLens = await pipeline(
       label: `find:${lens.key}`,
       phase: 'Find',
       schema: FINDINGS_SCHEMA,
-      effort: 'high',
+      // 라우팅 정본: harness/guides/model-routing.md §2 (리뷰 finder = opus high). 값싼 기계적 렌즈는
+      // LENSES 항목에 model: 'sonnet', effort: 'medium'을 주어 낮춘다.
+      model: lens.model ?? 'opus',
+      effort: lens.effort ?? 'high',
     }),
   (res, lens) => {
     const fs = (res && res.findings) || []
@@ -155,6 +158,7 @@ const perLens = await pipeline(
             label: `verify:${f.file.split('/').pop()}:${f.line}`,
             phase: 'Verify',
             schema: VERDICT_SCHEMA,
+            model: 'opus', // 지적별 refute-first 대량 검증 = opus medium (가이드 §2; 최종 판정만 xhigh)
             effort: 'medium',
           }
         ).then((v) => ({

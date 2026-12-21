@@ -1000,6 +1000,195 @@ describe("lph-init (plugin bootstrap)", () => {
     });
   });
 
+  it("writes session model defaults (opus + high via modelSettings) into a fresh settings.json", () => {
+    withProject((projectRoot) => {
+      harnessInit(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.model).toBe("opus");
+      expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { effortLevel: "high" } });
+      // effort goes per-model, never as a top-level effortLevel (ignored for 5.5-gen models)
+      expect(settings.effortLevel).toBeUndefined();
+    });
+  });
+
+  it("never overwrites a model or effort the project already chose", () => {
+    withProject((projectRoot) => {
+      writeFile(
+        path.join(projectRoot, ".claude", "settings.json"),
+        `${JSON.stringify(
+          {
+            model: "sonnet",
+            modelSettings: {
+              "claude-opus-5-5": { effortLevel: "xhigh" },
+              "claude-sonnet-5-5": { effortLevel: "medium" },
+            },
+          },
+          null,
+          2,
+        )}\n`,
+      );
+
+      harnessInit(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.model).toBe("sonnet");
+      expect(settings.modelSettings).toEqual({
+        "claude-opus-5-5": { effortLevel: "xhigh" },
+        "claude-sonnet-5-5": { effortLevel: "medium" },
+      });
+    });
+  });
+
+  it("fills only the missing effort slot, keeping sibling modelSettings fields", () => {
+    withProject((projectRoot) => {
+      writeFile(
+        path.join(projectRoot, ".claude", "settings.json"),
+        `${JSON.stringify({ modelSettings: { "claude-opus-5-5": { other: 1 } } }, null, 2)}\n`,
+      );
+
+      harnessInit(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.model).toBe("opus");
+      expect(settings.modelSettings["claude-opus-5-5"]).toEqual({ other: 1, effortLevel: "high" });
+    });
+  });
+
+  it("leaves a malformed modelSettings alone (still filling model) and still wires the plugin", () => {
+    withProject((projectRoot) => {
+      writeFile(
+        path.join(projectRoot, ".claude", "settings.json"),
+        `${JSON.stringify({ modelSettings: "high" }, null, 2)}\n`,
+      );
+
+      const out = harnessInitOutput(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.modelSettings).toBe("high");
+      expect(settings.model).toBe("opus");
+      expect(settings.enabledPlugins["llm-project-harness"]).toBe(true);
+      expect(out).toContain("modelSettings가 객체가 아니라");
+    });
+  });
+
+  it("does not add per-model effort when a top-level effortLevel already expresses intent", () => {
+    withProject((projectRoot) => {
+      writeFile(
+        path.join(projectRoot, ".claude", "settings.json"),
+        `${JSON.stringify({ effortLevel: "medium" }, null, 2)}\n`,
+      );
+
+      const out = harnessInitOutput(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.effortLevel).toBe("medium");
+      expect(settings.modelSettings).toBeUndefined();
+      expect(settings.model).toBe("opus");
+      expect(out).toContain("top-level effortLevel");
+    });
+  });
+
+  it("keeps an opt-out: once reconciled at >= 2.14.0, empty model slots are not refilled", () => {
+    withProject((projectRoot) => {
+      harnessInit(projectRoot, ["--no-git-hooks", "--no-model-defaults"]);
+      // a later plain re-run (what doctor/session nudges recommend) must not resurrect defaults
+      harnessInit(projectRoot);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.model).toBeUndefined();
+      expect(settings.modelSettings).toBeUndefined();
+    });
+  });
+
+  it("fills defaults when upgrading from a pre-2.14.0 reconciled version", () => {
+    withProject((projectRoot) => {
+      writeFile(
+        path.join(projectRoot, ".harness.json"),
+        `${JSON.stringify({ harness: "llm-project-harness", version: "2.13.0" }, null, 2)}\n`,
+      );
+      writeFile(
+        path.join(projectRoot, ".claude", "settings.json"),
+        `${JSON.stringify(
+          {
+            extraKnownMarketplaces: {
+              "llm-project-harness": { source: { source: "github", repo: "rlatndud9090/llm-project-harness" } },
+            },
+            enabledPlugins: { "llm-project-harness": true },
+          },
+          null,
+          2,
+        )}\n`,
+      );
+
+      // dry-run reports but never writes
+      const before = read(path.join(projectRoot, ".claude", "settings.json"));
+      const dry = harnessInitOutput(projectRoot, ["--no-git-hooks", "--dry-run"]);
+      expect(dry).toContain("model=opus");
+      expect(read(path.join(projectRoot, ".claude", "settings.json"))).toBe(before);
+
+      harnessInit(projectRoot);
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.model).toBe("opus");
+      expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { effortLevel: "high" } });
+    });
+  });
+
+  it("skips model defaults with --no-model-defaults", () => {
+    withProject((projectRoot) => {
+      harnessInit(projectRoot, ["--no-git-hooks", "--no-model-defaults"]);
+
+      const settings = JSON.parse(read(path.join(projectRoot, ".claude", "settings.json")));
+      expect(settings.enabledPlugins["llm-project-harness"]).toBe(true);
+      expect(settings.model).toBeUndefined();
+      expect(settings.modelSettings).toBeUndefined();
+    });
+  });
+
+  it("is idempotent: a second run keeps settings.json byte-identical", () => {
+    withProject((projectRoot) => {
+      harnessInit(projectRoot);
+      const settingsPath = path.join(projectRoot, ".claude", "settings.json");
+      const first = read(settingsPath);
+      harnessInit(projectRoot);
+      expect(read(settingsPath)).toBe(first);
+    });
+  });
+
+  it("pins model/effort on every plugin role agent per the routing guide", () => {
+    const allowed = { opus: ["medium", "high", "xhigh"], sonnet: ["medium", "high"] };
+    const agentsDir = path.join(repoRoot, "agents");
+    const files = fs.readdirSync(agentsDir).filter((name) => name.endsWith(".md"));
+    expect(files.length).toBeGreaterThan(0);
+    const guide = read(path.join(repoRoot, "harness", "guides", "model-routing.md"));
+    // both directions: the guide's §4 table has exactly one row per agent file
+    const section4 = guide.split("## 4.")[1]?.split("\n## ")[0] ?? "";
+    const rows = section4.split("\n").filter((line) => /^\| `[a-z-]+` \|/.test(line));
+    expect(rows).toHaveLength(files.length);
+    for (const file of files) {
+      const front = /^---\n([\s\S]*?)\n---/.exec(read(path.join(agentsDir, file)))?.[1] ?? "";
+      const model = /^model:\s*(\S+)\s*$/m.exec(front)?.[1];
+      const effort = /^effort:\s*(\S+)\s*$/m.exec(front)?.[1];
+      expect(allowed[model], `${file} model`).toBeDefined();
+      expect(allowed[model], `${file} effort`).toContain(effort);
+      // the guide's pin table is the single source — frontmatter must match its row
+      const name = file.replace(/\.md$/, "");
+      expect(guide, `${file} row in model-routing.md`).toContain(`| \`${name}\` | ${model} | ${effort} |`);
+    }
+  });
+
+  it("keeps init's model-default constants in sync with the routing guide §1", () => {
+    const initSource = read(path.join(repoRoot, "scripts", "harness", "init.mjs"));
+    const guide = read(path.join(repoRoot, "harness", "guides", "model-routing.md"));
+    const constant = (name) => new RegExp(`const ${name} = "([^"]+)"`).exec(initSource)?.[1];
+    const model = constant("DEFAULT_MODEL");
+    const modelId = constant("DEFAULT_EFFORT_MODEL_ID");
+    const effort = constant("DEFAULT_EFFORT_LEVEL");
+    expect(model && modelId && effort).toBeTruthy();
+    expect(guide).toContain(`"model": "${model}"`);
+    expect(guide).toContain(`"modelSettings": { "${modelId}": { "effortLevel": "${effort}" } }`);
+  });
+
   it("scaffolds docs only when absent (retrofit preserves a local AGENTS.md)", () => {
     withProject((projectRoot) => {
       writeFile(path.join(projectRoot, "AGENTS.md"), "# 우리 프로젝트\n\n로컬 내용 보존.\n");
@@ -3095,6 +3284,16 @@ function withGitProject(callback) {
 // Bootstraps a temp consumer into the harness plugin model: writes `.harness.json`,
 // merges `.claude/settings.json`, scaffolds docs. `--no-git-hooks` so a non-git
 // temp dir does not try to install hooks (a hooks-targeted test opts back in).
+function harnessInitOutput(projectRoot, extraArgs = ["--no-git-hooks"]) {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(repoRoot, "scripts", "harness", "init.mjs"), ...extraArgs],
+    { cwd: projectRoot, encoding: "utf8" },
+  );
+  expect(result.status).toBe(0);
+  return `${result.stdout}${result.stderr}`;
+}
+
 function harnessInit(projectRoot, extraArgs = ["--no-git-hooks"]) {
   execFileSync(
     process.execPath,
