@@ -141,7 +141,7 @@ domain-engineer/ui-engineer/test-engineer → integrator` role 체인으로 펼�
 
 담당: `architect`
 
-1. feature PRD/ADR과 `notes.md` `## 결정`을 읽는다. `### 디자인 결정: …`이 있으면 거기 적힌 시안 HTML도 열어 채택한
+1. feature PRD/ADR과 `notes.md` `## 결정`을 읽는다. `### 디자인 결정: …`이 있으면 거기 적힌 시안(짧은 내용 파일)도 읽어 채택한
    배치·시각 요지를 UI 브리핑에 넣는다 — ADR 없이 정한 화면 결정은 여기에만 있다(`AGENTS.md`·`docs/wiki/index.md`는 이 컨텍스트에 아직 로드돼
    있지 않을 때만 — 어댑터 '필수 로딩'/`session-start`에서 이미 읽었으면 재판독하지 않는다).
 2. 관련 raw unit과 현재 코드 구조를 조사한다.

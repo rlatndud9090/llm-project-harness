@@ -1,0 +1,50 @@
+/* design-pick 공통 셸 스타일(골격·디자인 각 공용). 목업과 겹치지 않게 셸 요소는 lph- 접두사로만 고른다. */
+:root{
+  --lph-bg:#f5f5f7; --lph-fg:#1a1a1e; --lph-muted:#5c5c66; --lph-line:#d9d9e0; --lph-card:#ffffff;
+  --lph-accent:#3b5bdb; --lph-accent-fg:#ffffff; --lph-accent-soft:#e7ecfb; --lph-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --lph-bg:#16161a; --lph-fg:#ececf0; --lph-muted:#9a9aa5; --lph-line:#2c2c34; --lph-card:#1e1e24;
+    --lph-accent:#7a93f5; --lph-accent-fg:#16161a; --lph-accent-soft:#22283d; --lph-shadow:0 1px 3px rgba(0,0,0,.4); }
+}
+*{ box-sizing:border-box; }
+body{ margin:0; background:var(--lph-bg); color:var(--lph-fg);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif; }
+.lph-wrap{ max-width:1200px; margin:0 auto; padding:0 24px; }
+.lph-top{ padding-top:24px; margin-bottom:20px; }
+.lph-top h1{ font-size:20px; margin:0 0 6px; }
+.lph-context{ margin:0 0 8px; } .lph-context:empty{ display:none; } .lph-context > *{ margin:0 0 4px; }
+.lph-lead{ color:var(--lph-muted); margin:0 0 12px; }
+.lph-how{ background:var(--lph-card); border:1px solid var(--lph-line); border-radius:10px;
+  padding:12px 16px; box-shadow:var(--lph-shadow); }
+.lph-how ol{ margin:6px 0 0; padding-left:20px; } .lph-how li{ margin:2px 0; }
+.lph-notes{ padding:12px 14px; border-top:1px solid var(--lph-line); }
+.lph-notes label, .lph-panel label{ display:block; font-size:12px; color:var(--lph-muted); margin-bottom:4px; }
+.lph-ta{ width:100%; min-height:64px; resize:vertical; border:1px solid var(--lph-line);
+  border-radius:8px; padding:8px; background:var(--lph-bg); color:var(--lph-fg); font:inherit; }
+.lph-panel{ background:var(--lph-card); border:1px solid var(--lph-line); border-radius:12px;
+  padding:16px; box-shadow:var(--lph-shadow); margin:20px 0 40px; }
+.lph-row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+.lph-btn{ font:inherit; font-weight:600; border:1px solid var(--lph-accent); background:var(--lph-accent);
+  color:var(--lph-accent-fg); border-radius:8px; padding:8px 16px; cursor:pointer; }
+.lph-btn.lph-secondary{ background:transparent; color:var(--lph-accent); }
+.lph-btn:disabled{ opacity:.5; cursor:not-allowed; }
+#lph-summary{ min-height:150px; white-space:pre; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+.lph-hint{ color:var(--lph-muted); font-size:12px; }
+[hidden]{ display:none !important; }
+.lph-status{ margin:12px 0 0; font-weight:600; } .lph-status:empty{ display:none; }
+.lph-status.lph-ok{ color:#1a7f37; } .lph-status.lph-error{ color:#cf222e; }
+@media (prefers-color-scheme: dark){ .lph-status.lph-ok{ color:#57c26f; } .lph-status.lph-error{ color:#ff8078; } }
+#lph-fallback{ margin-top:12px; }
+.lph-overlay{ position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+  padding:16px; background:rgba(0,0,0,.45); }
+.lph-overlay-box{ background:var(--lph-card); color:var(--lph-fg); border-radius:14px; padding:24px 28px;
+  max-width:420px; width:100%; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+.lph-overlay-title{ font-size:18px; font-weight:700; margin:12px 0 4px; }
+.lph-overlay-box .lph-hint{ font-size:13px; margin:4px 0 0; }
+.lph-spinner{ width:36px; height:36px; margin:0 auto; border-radius:50%; border:4px solid var(--lph-accent-soft);
+  border-top-color:var(--lph-accent); animation:lph-spin .9s linear infinite; }
+@keyframes lph-spin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .lph-spinner{ animation-duration:2.4s; } }
+@media (max-width:640px){ .lph-wrap{ padding:0 12px; } .lph-top{ padding-top:12px; } .lph-ta{ font-size:16px; }
+  .lph-row .lph-btn{ flex:1 1 100%; padding:12px 16px; } }

@@ -1,0 +1,29 @@
+<!-- slot:doc-title -->
+디자인 상세 확인
+<!-- slot:body -->
+<div class="lph-wrap lph-top">
+  <h1>디자인 상세 확인 — {{title}}</h1>
+  <div id="lph-context" class="lph-context"></div>
+  <p class="lph-lead">골격 단계에서 고른 배치를 <b>실제 구현될 모양</b>으로 그린 화면입니다. 화면마다
+    <b>세부 수정 요구사항</b>을 적어 주세요.</p>
+  <div class="lph-how">
+    <b>사용법</b>
+    <ol>
+      <li>상단 탭으로 화면을 오가며 실제 뷰포트 크기(제목 옆 표시)로 그려진 목업을 확인합니다. 프레임 높이가
+        한 화면(첫 화면 경계)이고 아래 내용은 프레임 안에서 스크롤합니다. 창이 좁으면 "창 폭에 맞춰 축소"를
+        끄고 실제 크기로 볼 수 있습니다.</li>
+      <li>화면마다 아래 칸에 바꿀 점을 구체적으로 적습니다(간격·강조·문구·빈 상태 등).</li>
+      <li>시각 변형이 둘 이상인 화면은 <b>◉ 라디오</b>로 원하는 쪽을 고릅니다.</li>
+      <li>맨 아래 "전체 의견"을 적고 <b>"이대로 진행"</b> 또는 <b>"고쳐서 다시 보기"</b>를 누르면 에이전트가
+        바로 이어서 작업합니다.</li>
+    </ol>
+  </div>
+</div>
+<nav class="lph-nav" aria-label="화면 이동"><div class="lph-wrap">
+  <div class="lph-tabs" id="lph-tabs"></div>
+  <label class="lph-fit-toggle"><input type="checkbox" id="lph-fit" checked /> 창 폭에 맞춰 축소</label>
+</div></nav>
+<main class="lph-wrap" id="lph-screens"></main>
+<!-- slot:overall -->
+<label for="lph-overall">전체 의견 (모든 화면에 공통으로 바꿀 점 · 톤 · 기존 화면과의 일관성)</label>
+<textarea id="lph-overall" class="lph-ta" autocomplete="off" placeholder="예: 기존 설정 화면보다 여백이 넓어 보임, 강조색을 한 군데만…"></textarea>

@@ -13,13 +13,17 @@ description: "화면 배치나 디자인을 눈으로 보고 정해야 할 때, 
 1. `${CLAUDE_PLUGIN_ROOT}/harness/protocols/design-pick.md`를 읽는다.
 2. 필요한 단계를 고른다: 배치가 열려 있으면 **골격**(대안 2개 이상), 배치가 정해졌으면 **디자인 각**. 기존
    패턴 그대로면 디자인 각은 이유 1줄과 함께 생략한다.
-3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/designer.md`로 템플릿을 `cp`한 뒤 채우기 구역만 `Edit`한다.
-4. **메인 대화에서** `Bash`의 `run_in_background: true`로 서버를 띄운다.
-   `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/design-pick.mjs" --file <html> [--share lan]`
-   출력 파일에서 `READY` 줄을 읽어 `url`을 얻는다.
-5. `localUrl`을 브라우저 도구로 열어 화면 단위 스크린샷으로 확인하고 고친다. 제출 버튼은 누르지 않는다.
+3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/designer.md`로 **내용 파일**(`<lph-design kind=… title=…>` + `<section
+   data-label>`)을 `Write`한다. 셸(`harness/templates/design/shell/`)은 읽지 않는다.
+4. 디자인 각이면 `--bundle <임시 html>`로 조립해 프로토콜 "제출받기" 2의 Playwright CLI 명령(플러그인 설정으로
+   `file://` 허용, 주소 끝 `#capture`)으로 열고, 화면·변형마다 프레임(`.lph-fit`) 한 장씩 캡처해 확인하고 고친다.
+   골격은 생략한다.
+5. **메인 대화에서** `Bash`의 `run_in_background: true`로 서버를 띄운다.
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/design-pick.mjs" --file <내용 파일> [--share lan]`
+   출력 파일에서 `READY` 줄을 읽어 `url`·`reused`를 얻는다. 종료 코드 2면 이유대로 내용 파일을 고쳐 다시 띄운다.
 6. `[디자인 골격 비교 열기](<url>)`로 링크를 주고 턴을 끝낸다(아래 "대기 방식").
-7. 서버가 끝나면 `RESULT` JSON을 읽는다. `revise`면 고쳐서 4번부터, `confirm`이면 다음 단계 또는 기록으로.
+7. 서버가 끝나면 `RESULT` JSON을 읽는다. `confirm`이면 다음 단계 또는 기록으로(사용자의 탭은 저절로 닫힌다).
+   `revise`면 내용 파일만 `Edit`하고(통째로 다시 쓰지 않는다) 4번부터.
 8. 결정을 기록처 하나에 남긴다(ADR을 쓰는 단위는 `adr.md`, 아니면 `notes.md` `## 결정`). 그다음 부른 단계로
    돌아간다.
 
@@ -34,6 +38,10 @@ description: "화면 배치나 디자인을 눈으로 보고 정해야 할 때, 
 - `PushNotification`이 있으면 링크 준비를 한 줄로 알린다.
 - 서버를 서브에이전트에서 띄우거나 `nohup`·`&`로 분리하지 않는다. 폴링하지 않는다.
 - 사용자가 대화로 답하면 그 답을 쓰고 `TaskStop`으로 서버를 정지한다.
+- **수정 라운드에서 READY의 `reused`가 `true`면 링크를 다시 주지 않는다.** 사용자가 열어 둔 탭이 "다시 작업
+  중…"으로 기다리다 새 라운드로 저절로 바뀐다. "열려 있는 탭이 자동으로 바뀝니다"와 바꾼 점만 적고 위처럼
+  `needs input:`으로 끝낸다. `false`면 새 링크를 준다. 직전 라운드가 제출 없이 중단됐으면 기다리는 탭이 없으니
+  `reused`와 관계없이 링크를 다시 준다.
 
 ## Claude Code — 휴대폰
 

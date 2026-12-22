@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+{{meta}}<title>{{doc-title}} · {{title}}</title>
+<!--
+  design-pick 셸(문서 뼈대). scripts/harness/design-pick.mjs가 이 파일, 단계별 셸(options·detail .html/.css/.js),
+  공통 common.css·common.js, 에이전트가 쓴 내용 파일을 합쳐 한 페이지로 조립한다. 에이전트는 이 폴더를 읽거나
+  복사하지 않는다 — 내용 파일만 쓴다(harness/protocols/design-pick.md "내용 파일").
+  내용은 맨 아래 lph-content 데이터 블록에 JSON 문자열로 들어간다(내용의 마크업이 셸 문서 파싱에 끼어들지
+  않게). 단계별 스크립트가 그것을 따로 파싱해 화면을 만든다.
+-->
+<style>
+{{css}}
+</style>
+</head>
+<body class="lph-{{kind}}">
+{{body}}
+<div class="lph-wrap">
+  <div class="lph-panel">
+    {{overall}}
+    <div class="lph-row">
+      <button id="lph-confirm" type="button" class="lph-btn">이대로 진행</button>
+      <button id="lph-revise" type="button" class="lph-btn lph-secondary">고쳐서 다시 보기</button>
+    </div>
+    <p class="lph-status" id="lph-status" role="status"></p>
+    <p class="lph-hint" id="lph-hint"><b>이대로 진행</b>은 적은 의견을 반영하고 다음 작업으로 넘어갑니다(이 탭은 닫힙니다).
+      <b>고쳐서 다시 보기</b>는 의견을 반영한 화면을 이 탭에 다시 보여 줍니다.</p>
+    <div id="lph-fallback" hidden>
+      <label for="lph-summary">붙여넣을 요약</label>
+      <textarea id="lph-summary" class="lph-ta" readonly></textarea>
+      <button id="lph-copy" type="button" class="lph-btn lph-secondary">복사</button>
+      <button id="lph-reload" type="button" class="lph-btn lph-secondary" hidden>최신 화면 열기</button>
+    </div>
+  </div>
+</div>
+<div class="lph-overlay" id="lph-overlay" hidden>
+  <div class="lph-overlay-box" role="status" aria-live="polite">
+    <div class="lph-spinner" aria-hidden="true"></div>
+    <p class="lph-overlay-title">다시 작업 중…</p>
+    <p class="lph-hint">의견을 반영한 화면이 준비되면 이 탭이 자동으로 바뀝니다.</p>
+    <p class="lph-hint" id="lph-overlay-late" hidden>새 주소로 열렸을 수 있어요. 대화창의 링크를 확인하세요.</p>
+  </div>
+</div>
+<script type="application/json" id="lph-content">{{content}}</script>
+<script>
+{{js}}
+</script>
+</body>
+</html>

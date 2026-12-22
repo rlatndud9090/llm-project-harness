@@ -61,7 +61,7 @@ harness/
   roles/              Shared role prompts
   guides/             Shared single-source implementation guidelines
   templates/raw/      Starter templates for consumer docs/raw units
-  templates/design/   Design pages that design-pick copies, fills, and serves
+  templates/design/   Fixed page shell that design-pick assembles with the agent-written content file
 
 scripts/harness/      init, kickoff, wiki-ingest, artifact-check, knowledge, gate, design-pick, install-hooks
 ```

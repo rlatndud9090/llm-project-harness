@@ -73,8 +73,10 @@ function assertHarnessShape() {
     harnessPath("harness", "templates", "raw", "feature-prd.md"),
     harnessPath("harness", "templates", "raw", "feature-adr.md"),
     harnessPath("harness", "templates", "raw", "notes.md"),
-    harnessPath("harness", "templates", "design", "design-options.html"),
-    harnessPath("harness", "templates", "design", "design-detail.html"),
+    ...["page.html", "common.css", "common.js", "options.html", "options.css", "options.js", "detail.html", "detail.css", "detail.js"].map(
+      (name) => harnessPath("harness", "templates", "design", "shell", name),
+    ),
+    harnessPath("harness", "templates", "design", "playwright-cli.json"),
     harnessPath("harness", "templates", "wiki", "index.md"),
     harnessPath("harness", "templates", "knowledge", "index.md"),
     harnessPath("scripts", "harness", "design-pick.mjs"),

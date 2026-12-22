@@ -208,8 +208,9 @@ npm run harness:kickoff -- --title "위젯 그리드" --section "대시보드" -
 오직 `harness:approve`로만 기록된다.
 
 이 대화에서 `$design-pick`으로 이미 정한 디자인 결정이 있으면, 골격을 만든 직후 `notes.md` `## 결정`에
-`### 디자인 결정: <주제>`로 옮기고 임시 폴더의 시안 HTML을 raw 폴더로 옮긴다(`design-pick.md` "기록"). 옮기지
-않으면 다음 단계에서 같은 배치를 다시 묻게 된다.
+`### 디자인 결정: <주제>`로 옮기고 임시 폴더의 시안 HTML을 raw 폴더로 옮긴다(`design-pick.md` "기록" — `<link href>`는
+새 위치 기준 상대경로로 고치고 `--bundle`로 한 번 열리는지 확인한다). 옮기지 않으면 다음 단계에서 같은 배치를 다시
+묻게 된다.
 
 ## bugfix / chore 아티팩트 정책
 

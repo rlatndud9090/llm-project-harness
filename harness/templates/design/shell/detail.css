@@ -1,0 +1,26 @@
+/* 디자인 각 전용. 목업은 iframe 안에 렌더되므로 이 스타일과 섞이지 않는다. */
+body.lph-detail .lph-wrap{ max-width:1400px; }
+html{ scroll-padding-top:64px; }
+.lph-nav{ position:sticky; top:0; z-index:10; background:var(--lph-bg); border-bottom:1px solid var(--lph-line); }
+.lph-capture .lph-nav{ position:static; }
+.lph-nav .lph-wrap{ display:flex; align-items:center; gap:12px; padding-top:10px; padding-bottom:10px; }
+.lph-tabs{ display:flex; gap:6px; overflow-x:auto; flex:1; min-width:0; }
+.lph-fit-toggle{ flex:none; font-size:13px; color:var(--lph-muted); display:flex; align-items:center; gap:6px; cursor:pointer; }
+.lph-nav a{ flex:none; text-decoration:none; color:var(--lph-fg); border:1px solid var(--lph-line);
+  background:var(--lph-card); border-radius:999px; padding:5px 12px; font-size:13px; white-space:nowrap; }
+.lph-nav a.lph-active{ border-color:var(--lph-accent); background:var(--lph-accent-soft); color:var(--lph-accent); font-weight:600; }
+.lph-screen{ background:var(--lph-card); border:1px solid var(--lph-line); border-radius:12px;
+  box-shadow:var(--lph-shadow); margin:20px 0; overflow:hidden; }
+.lph-screen-head{ display:flex; align-items:baseline; flex-wrap:wrap; gap:10px; padding:12px 16px; border-bottom:1px solid var(--lph-line); }
+.lph-screen-title{ font-size:16px; margin:0; }
+.lph-badge{ font-size:12px; color:var(--lph-muted); border:1px solid var(--lph-line); border-radius:6px; padding:1px 6px; }
+.lph-variant{ padding:12px 16px 16px; }
+.lph-variant + .lph-variant{ border-top:1px dashed var(--lph-line); }
+.lph-variant-head{ display:none; margin-bottom:8px; font-weight:600; }
+.lph-screen.lph-multi .lph-variant-head{ display:flex; align-items:center; gap:8px; cursor:pointer; }
+.lph-screen.lph-multi .lph-variant.lph-picked .lph-stage{ outline:2px solid var(--lph-accent); outline-offset:3px; }
+.lph-stage{ overflow:auto; background:repeating-conic-gradient(var(--lph-line) 0 25%, transparent 0 50%) 0 0/16px 16px;
+  border-radius:8px; padding:12px; }
+.lph-fit{ margin:0 auto; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.18); }
+.lph-stage iframe{ display:block; border:0; background:#fff; transform-origin:0 0; }
+.lph-notes{ padding:12px 16px; }

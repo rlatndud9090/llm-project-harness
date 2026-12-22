@@ -1,0 +1,11 @@
+/* 골격 단계 전용. 목업은 격리된 iframe에 렌더되므로 이 스타일과 섞이지 않는다. */
+.lph-grid{ display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); }
+.lph-option{ background:var(--lph-card); border:1px solid var(--lph-line); border-radius:12px;
+  box-shadow:var(--lph-shadow); display:flex; flex-direction:column; overflow:hidden; min-width:0; }
+.lph-option.lph-selected{ border-color:var(--lph-accent); box-shadow:0 0 0 2px var(--lph-accent-soft),var(--lph-shadow); }
+.lph-option-head{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--lph-line); }
+.lph-option-head label{ font-weight:600; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:15px; }
+.lph-sum{ margin:0; padding:8px 14px 0; color:var(--lph-muted); font-size:13px; }
+.lph-mockup{ flex:1; min-width:0; }
+/* 목업은 격리된 iframe 안에 그려진다(options.js). 중립 프리미티브 .box·.bar·.row도 프레임 안에 들어간다. */
+.lph-mockup iframe{ display:block; width:100%; border:0; background:var(--lph-card); }

@@ -26,8 +26,8 @@ composite action으로 소비된다 — 소비 저장소에 `.harness` 심볼릭
 ## 템플릿
 
 - `templates/raw/` — raw PRD/ADR/bugfix/notes starter templates
-- `templates/design/` — `$design-pick`이 복사해 채우는 디자인 페이지(골격 비교·디자인 상세). 제출 서버는
-  `scripts/harness/design-pick.mjs`
+- `templates/design/shell/` — `$design-pick` 페이지의 고정 셸(공통 CSS·제출 패널·스크립트, 골격·디자인 각별
+  조각). 에이전트는 이걸 읽지 않고 짧은 내용 파일만 쓰며, 제출 서버 `scripts/harness/design-pick.mjs`가 둘을 조립한다
 - `templates/wiki/index.md` — 소비 프로젝트 `docs/wiki/index.md` starter template
   - feature taxonomy는 broad bucket이 아니라 프로젝트별 세부 카테고리를 점진적으로 추가하는 방식을 전제로 둔다
 - `templates/examples/` — 채워진 PRD/ADR 짝 예시와 "무엇이 어디에 사는가" 고도 가이드

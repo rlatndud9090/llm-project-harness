@@ -1,0 +1,24 @@
+<!-- slot:doc-title -->
+디자인 골격 비교
+<!-- slot:body -->
+<div class="lph-wrap lph-top">
+  <h1>디자인 골격 비교 — {{title}}</h1>
+  <div id="lph-context" class="lph-context"></div>
+  <p class="lph-lead"><b>골격 단계</b>입니다 — 배치와 흐름만 러프하게 그린 대안입니다(색·세부 모양은 다음
+    단계에서 실제 디자인으로 다시 그립니다). 대안을 비교하고, <b>베이스로 삼을 안 하나를 라디오로 선택</b>한
+    뒤, <b>구조 수정 요구사항</b>을 적어 주세요.</p>
+  <div class="lph-how">
+    <b>사용법</b>
+    <ol>
+      <li>각 대안을 나란히 비교합니다.</li>
+      <li>가장 마음에 드는 안의 <b>◉ 라디오</b>를 선택합니다(베이스 = 이 안을 출발점으로 발전).</li>
+      <li>대안별 칸과 아래 "전체 수정 요구사항"에 배치·흐름에 대한 변경을 구체적으로 적습니다.</li>
+      <li>맨 아래 <b>"이대로 진행"</b> 또는 <b>"고쳐서 다시 보기"</b>를 누르면 에이전트가 바로 이어서
+        작업합니다.</li>
+    </ol>
+  </div>
+</div>
+<main class="lph-wrap"><div class="lph-grid" id="lph-grid"></div></main>
+<!-- slot:overall -->
+<label for="lph-overall">전체 수정 요구사항 (선택한 베이스를 어떻게 발전시킬지 · 공통 사항)</label>
+<textarea id="lph-overall" class="lph-ta" autocomplete="off" placeholder="예: 모바일 320px에서 컨트롤이 겹치지 않게, 결과 위계를 점수 &gt; 순위 &gt; 상세 순으로…"></textarea>
