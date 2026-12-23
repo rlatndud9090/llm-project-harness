@@ -28,6 +28,10 @@
 
 ---
 
+## 2.17.0
+
+- (없음)
+
 ## 2.16.0
 
 - (산출물) `$design-pick`이 템플릿 복사본(완전한 HTML 문서) 대신 짧은 **내용 파일**(`<lph-design kind="options|detail" title="…">` + `<section data-label="…">`)만 받는다. 진행 중인 작업 단위에 아직 확정되지 않은 옛 형식 시안(`docs/raw/**/design-options*.html`·`design-detail*.html` 중 `<!DOCTYPE`로 시작하는 파일)이 있고 다시 띄워야 하면, 서버가 종료 코드 2로 거부하므로 `harness/protocols/design-pick.md` "내용 파일" 형식으로 다시 쓴다. 이미 결정을 기록한 시안은 그대로 둬도 된다(기록이 정본이다).
