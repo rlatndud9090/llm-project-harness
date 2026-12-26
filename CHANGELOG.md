@@ -26,6 +26,40 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-26 v2.19.0 local-first-ci-evidence-and-lph-new
+
+**배경.** 하네스 흐름은 push 전에 로컬 gate(check+lint+build+test)를 green으로 만드는데, 소비자 CI는 PR의 모든 push마다
+`npm ci`+lint+build+test를 다시 돌았다. PR 리뷰 루프가 push를 반복할 때마다 full CI가 돌아 GitHub Free 플랜 private 레포의
+월 포함량을 넘긴 일이 있었다. 레포마다 손보기 어려워 중앙(composite action)에서 고친다. 새 저장소를 세우는 스킬도 없었다.
+결정 기록은 `docs/provider/decisions.md` D-52·D-53·D-54(D-14 개정, D-07·D-12·D-15 보충).
+
+**변경.**
+- **CI 정책 local-first(증거 기반, 기본값).** `action.yml`에 input `policy`(기본 `local-first`, 대안 `full`)를 더했다.
+  `ci-scope.mjs`는 PR 커밋의 `Harness-Gate` trailer가 head 트리와 같고, 브랜치가 PR base를 포함하고, PR 전체에 환경 민감 파일
+  (package.json·lockfile·런타임 버전·`.npmrc`·`.gitmodules`·`.gitattributes`·CI 설정·`patches/` 등)과 대소문자만 바꾼 rename이
+  없을 때만 lint·build·test를 건너뛴다. 하나라도 어긋나거나 판정할 수 없으면 full이다. harness:check는 항상 돈다. docs/ 전용 PR은
+  예전처럼 check-only. full 강제는 PR에 `ci:full` 라벨 + 새 push. `/lph-init`을 다시 돌리지 않은 저장소는 trailer가 없어 그대로 full이다.
+- **로컬 gate 증거.** `gate.mjs`가 full로 통과하고 시작 전과 끝난 뒤 작업 트리 해시가 같으면 `<git-common-dir>/lph/gate-pass`에
+  기록한다(신규 `gate-evidence.mjs`). commit-msg 훅이 커밋 트리가 기록에 있으면 trailer를 붙인다. 자리표시 스크립트
+  (`[lph:not-configured]` 센티널)는 "not configured" WARNING으로 공시하고 증거를 남기지 않는다. pre-push 차단 훅은 적대 검토로
+  기각했다(linked worktree GIT_DIR 누수, 에이전트 타임아웃 wedge, husky 충돌 — D-53).
+- **훅 견고화.** 훅 본문이 구운 엔진 경로가 사라지면 재-init을 안내하고 통과한다(옛 버전 정리 후 모든 커밋이 막히던 문제).
+  `core.hooksPath`가 git 디렉터리 밖(husky 등)이면 설치하지 않고 이어 붙일 줄을 안내한다. `info/exclude`에 에이전트 산출물 경로를 넣는다.
+- **CI 템플릿.** job에 `timeout-minutes: 20`(기본 360분 폭주 방지). `with: policy`는 쓰지 않아 중앙 기본값을 따른다. provider
+  자신의 워크플로에도 timeout을 넣었다.
+- **CI 감사(신규 `ci-audit.mjs`).** 모든 워크플로의 분 낭비 형태(하네스 CI 구버전, 브랜치 필터 없는 push+PR 이중 실행, timeout 없음,
+  concurrency 없음, 하네스 gate와 중복된 PR job, macOS·Windows 러너, matrix, 잦은 schedule, `.nvmrc` 없음)를 보고한다. `/lph-init`
+  요약·`--report`, `/lph-doctor`(`- CI:`), `/lph-new`가 같은 판정을 쓴다. 커스텀 워크플로는 고치지 않는다.
+- **`/lph-doctor` 훅 점검(`- 훅:`).** commit-msg 훅이 없거나 옛 버전이거나 구운 경로가 사라졌거나 core.hooksPath 밖이면 알린다.
+- **신규 스킬 `/lph-new`(엔진 `new-repo.mjs`).** 빈 폴더를 git(main)·기본 설정 파일·하네스 배선·local-first CI·훅·초기 커밋까지 세운다.
+  원격 생성은 `publish-check`(계정·scope·비밀 의심 파일)를 보여 주고 확인받은 뒤에만 한다.
+- **적대 리뷰 보강.** 변경 목록을 rename 감지 없이 뽑는다(`src/`→`docs/` 이동이 docs 전용으로 오판되던 기존 결함 포함). 대소문자만 다른 경로 쌍, base 동기화 merge가 끌어온 환경 파일, fork PR, CI checkout 머지 트리 ≠ head 트리는 full. dirty submodule이면 증거를 남기지 않고, index 복사본의 racy-git 보호를 지킨다(같은 초·같은 크기 수정을 옛 내용으로 해싱하던 버그). `.omc/`는 `skills/`를 살린 채 자식만 로컬 제외. 옛 init이 core.hooksPath 밖에 쓴 marker 훅도 가드 본문으로 갱신.
+- **흐름 문서.** commit-protocol에 증거 trailer와 push 전 base 동기화(`merge --no-commit` → gate → commit) 절을 두고, make-pr
+  Phase 3.5와 리뷰 루프 스킬이 이를 따른다. 소비 레포에 없는 `npm run harness:gate` 지시를 `gate.mjs` 직접 호출로 바로잡았다.
+
+**소비자 조치.** `/lph-init` 재실행(먼저 `--dry-run`) — commit-msg 훅이 증거 trailer를 붙여야 CI 분 절감이 켜진다. 하네스 CI가
+구버전이라고 경고하면 `/lph-init --refresh-workflow`. 코드 변경마다 full을 원하면 `with: policy: full`. 세부는 `harness/reconcile.md` 2.19.0.
+
 ## 2026-12-25 v2.18.0 prd-briefing-before-adr-handoff
 
 **배경.** v2.17.0은 PRD 단독 사전 승인과 PRD·ADR 통합 사전 승인 질문에만 요약 브리핑을 걸었다. ADR이 필요할 때

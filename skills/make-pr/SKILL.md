@@ -35,8 +35,10 @@ description: "사전 승인·구현이 끝난 작업 단위를 최종 확정(app
    실패하면 커밋하지 않고 원인을 고쳐 처음부터 다시 실행한다.
 5. **커밋**: `commit-protocol`로 확정 커밋을 만든다(`관련 문서:` 블록·명시적 stage·HEREDOC) —
    `approved`/`accepted`로 올라간 PRD/ADR과 구현을 함께 담는다. 이어 작업 트리가 깨끗한지
-   확인하고 `<remote>/<base>`를 merge한다(생성 산출물 충돌은 생성기 재실행, 본문 충돌은 `--abort`
-   후 보고·중단, base 변경이 들어왔으면 gate 재판정 — 프로토콜 Phase 3.5).
+   확인하고, base가 이미 포함돼 있지 않으면 `git merge --no-commit --no-ff <remote>/<base>` →
+   (충돌 해결) → gate → `git commit` 순으로 합친다 — gate 뒤에 커밋해야 merge 커밋에
+   `Harness-Gate` trailer가 붙는다(생성 산출물 충돌은 생성기 재실행, 본문 충돌은 `--abort` 후
+   보고·중단 — 프로토콜 Phase 3.5).
 6. **푸시·PR·보고**: 작업 브랜치를 push하고 PR을 생성한다 — `gh` CLI 우선, 미가용 시 런타임의
    GitHub 통합으로 폴백. 본문에 raw unit(PRD/ADR)을 링크하고 PR 템플릿이 있으면 그 구조를
    따른다. 원격이 없으면 PR 단계는 건너뛰고 그 사실을 보고한다. 생성된 PR URL을 보고한다.

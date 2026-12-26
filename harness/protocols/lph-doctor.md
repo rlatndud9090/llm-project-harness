@@ -67,6 +67,31 @@ doctor는 모든 소비자 경로에서 `knowledgeStatus()`로 지식 계층(`do
 
 활성화(seed·bootstrap)는 프로젝트의 옵트인이다. doctor가 임의로 `docs/knowledge`를 만들지 않는다.
 
+## 능동 점검 — git 훅 (버전과 무관)
+
+doctor는 모든 소비자 경로에서 git 훅이 로컬 gate 증거를 붙일 수 있는 상태인지 보고, 아니면 `- 훅:` 줄을
+낸다(정상이면 줄이 없다). 이 줄이 뜨면 commit-msg 훅이 `Harness-Gate` trailer를 붙이지 못해 local-first
+CI가 **매번 full로 돈다** — 검증이 빠지는 것은 아니지만 분 절감이 없다.
+
+| 상태 | 조치 |
+| --- | --- |
+| `core.hooksPath`가 git 디렉터리 밖(husky·전역 훅)이고 commit-msg에 증거 단계가 없음 | `/lph-init` 출력이 알려 준 가드 블록(엔진 경로가 없으면 건너뜀)을 훅 매니저의 commit-msg에 이어 붙인다. 추적 파일이면 머신 경로가 커밋되니 가능하면 로컬 전용 설정에 둔다 |
+| commit-msg 훅 없음 | `/lph-init` 재실행(`--no-git-hooks`로 뺐다면 의도된 상태) |
+| commit-msg 훅이 하네스 것이 아니고 증거 단계도 없음 | `/lph-init` 출력의 가드 블록을 이어 붙인다(doctor는 훅 본문에 `gate-evidence.mjs`가 있으면 위치·marker와 무관하게 정상으로 본다) |
+| 옛 버전 훅(gate-evidence 줄 없음) | `/lph-init` 재실행 |
+| 훅에 구운 엔진 경로 소실(플러그인 갱신으로 옛 버전 정리) | `/lph-init` 재실행으로 훅을 다시 굽는다(그동안 훅은 fail-open으로 통과한다) |
+
+## 능동 점검 — CI 분 낭비 (버전과 무관)
+
+doctor는 `ci-audit.mjs`와 같은 판정으로 `.github/workflows/*.yml|yaml`를 감사해, high·medium finding이
+있으면 `- CI:` 줄과 항목(최대 8개)을 낸다. 전형적인 형태는 구버전 하네스 CI(`timeout-minutes`·concurrency
+없음, push 트리거), 브랜치 필터 없는 `push` 트리거, `timeout-minutes` 없는 job, 하네스 CI와 겹치는 lint·test
+job, macOS·Windows 러너, 잦은 `schedule`이다.
+
+- 구버전 하네스 CI → `/lph-init --refresh-workflow`(먼저 `--dry-run`, 절차는 `lph-init.md`의 "CI 감사와 설정").
+- 커스텀 워크플로 → 제안 패치를 보여 주고 사용자 확인 후에만 편집한다(프로젝트 소유).
+- 전체 목록·기계 판독: `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/ci-audit.mjs" [--json]`.
+
 ## reconcile 원장과의 관계
 
 `harness/reconcile.md`가 버전별 소비자 조치의 단일 출처다. provider는 **매 버전 범프마다** 그
@@ -89,3 +114,6 @@ drift를 판정·제시하는 것은 `/lph-doctor`가 맡는다.
 
 - **나쁨:** `(산출물)` 조치를 에이전트가 임의로 소비 산출물에 반영해 버린다.
 - **좋음:** `(산출물)`은 요지만 제시하고 프로젝트가 판단해 반영한다.
+
+- **나쁨:** `- 훅:`·`- CI:` 줄을 무시해 CI가 PR마다 full로 돌고 분이 계속 샌다.
+- **좋음:** 훅은 `/lph-init` 재실행으로, 커스텀 워크플로는 사용자 확인을 받은 패치로 고치고 `ci-audit.mjs`로 재확인한다.

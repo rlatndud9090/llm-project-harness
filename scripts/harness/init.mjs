@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { auditWorkflowText, auditWorkflows, formatFindings } from "./ci-audit.mjs";
 import { findHarnessRoot, parseArgs, pathExists, readText, toPosix } from "./lib.mjs";
 
 // `/lph-init` 엔진. 소비 프로젝트 루트(REPO_ROOT = process.cwd())에서 실행해 그
@@ -13,7 +14,8 @@ import { findHarnessRoot, parseArgs, pathExists, readText, toPosix } from "./lib
 //     세션 모델 기본값(model + modelSettings effort, `--no-model-defaults`로 끔)
 //   - `.github/workflows/harness.yml` : CI 게이트(공용 composite action 호출)
 //   - docs 스캐폴드(AGENTS.md, docs/raw/README.md, docs/wiki/index.md)
-//   - (opt-in) git 훅(pre-commit·commit-msg)
+//   - (opt-in) git 훅(pre-commit·commit-msg — commit-msg는 로컬 gate 증거 trailer도 붙인다)
+//     + 에이전트 산출물 경로의 로컬 exclude(.git/info/exclude, 커밋되지 않음)
 //
 // 멱등·retrofit-safe: 이미 있는 프로젝트 파일은 기본적으로 덮어쓰지 않는다(없을 때만
 // 생성). settings.json은 파괴적 병합 없이 필요한 키만 additive로 넣고, `.harness.json`은
@@ -50,6 +52,28 @@ const DEFAULT_EFFORT_LEVEL = "high";
 // 다시 채우지 않는다(옵트아웃 유지 — 플래그 스키마에 새 키를 두지 않는다, D-08).
 const MODEL_DEFAULTS_SINCE = "2.14.0";
 
+// 하네스 CI job 상한(분). 정본 템플릿과 ci-audit의 "timeout 없음" 판정이 이 값을 기준으로 맞춰진다.
+const WORKFLOW_TIMEOUT_MINUTES = 20;
+
+// 로컬 gate 증거(gate-evidence.mjs)는 작업 트리 전체(미추적·비무시 포함) 기준이라, 에이전트 런타임이
+// 늘 만드는 미추적 산출물이 있으면 커밋 트리와 어긋나 증거가 안 붙는다(CI가 full로 돈다). 커밋되지 않는
+// 로컬 exclude(\`<git-common-dir>/info/exclude\`)에만 넣어 소비 레포 발자국(D-06)을 늘리지 않는다.
+const LOCAL_EXCLUDE_MARKER = "llm-project-harness local excludes";
+// `.omc/`·`.omx/`는 AGENTS.md가 명시한 선택적 외부 가속기(oh-my-claudecode / OMX)의 세션 상태 디렉터리다 —
+// 세션 내내 파일을 고쳐 써서, 무시되지 않으면 gate 도중 트리가 바뀌어 증거가 영영 남지 않는다. 다만 그 아래
+// `skills/`는 커밋 대상(프로젝트 스킬)이라 디렉터리째(`.omc/`) 제외하면 안 된다 — 부모 디렉터리가 제외되면 `!`로
+// 되살릴 수 없고, 무시된 파일은 worktree 제거 때 함께 지워진다. 그래서 자식만 제외(`.omc/*`)하고 skills를 되살린다.
+const LOCAL_EXCLUDES = [
+  ".claude/worktrees/",
+  ".claude/settings.local.json",
+  ".playwright-cli/",
+  ".playwright-mcp/",
+  ".omc/*",
+  "!.omc/skills/",
+  ".omx/*",
+  "!.omx/skills/",
+];
+
 // AGENTS.md LLM-HARNESS 마커 블록. 지식 계층 조회 줄(brief)을 포함한다 — 마커가 이미 있는
 // AGENTS.md에는 retrofit 여부와 무관하게 이 블록만 재작성해(멱등) 재실행으로 새 줄이 반영된다.
 const AGENTS_MARKER = "LLM-HARNESS";
@@ -74,6 +98,7 @@ const operations = [];
 const warnings = [];
 const migrations = [];
 const residuals = [];
+let ciAuditFindings = [];
 
 const harnessVersion = readHarnessVersion();
 // ensureHarnessFlag가 version을 올리기 전에 마지막 정합 버전을 잡아 둔다.
@@ -88,6 +113,7 @@ ensureWorkflow();
 ensureProjectDocs();
 if (installHooks) ensureGitHooks();
 reportResidualReferences();
+runCiAudit();
 writeReport();
 
 printSummary();
@@ -291,16 +317,20 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    # 멈춘 job이 기본 360분까지 과금되지 않게 상한을 둔다(무거운 프로젝트면 늘려도 된다).
+    timeout-minutes: ${WORKFLOW_TIMEOUT_MINUTES}
     steps:
-      # git-history 검사가 HEAD 대비 비교하고, action이 PR base 대비 변경 스코프를
-      # 판정하므로 전체 히스토리가 필요하다.
+      # git-history 검사가 HEAD 대비 비교하고, action이 PR base 대비 변경 스코프와 로컬 gate
+      # 증거(커밋 trailer)를 판정하므로 전체 히스토리가 필요하다.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
 ${setupNodeWith}${cacheLine}
-      # docs/ 전용 PR이면 action이 harness:check만, 코드 변경이면 full gate를 돌린다.
+      # 기본 policy는 local-first: PR head 트리에 대한 로컬 gate 증거(Harness-Gate trailer)가 있으면
+      # harness:check만, 없거나 의존성·CI 설정이 바뀌었으면 full gate. 코드 변경마다 full을 원하면
+      # 아래에 \`with:\` / \`policy: full\`을 더한다. full 강제는 PR에 ci:full 라벨 + 새 push.
       - uses: ${MARKETPLACE_REPO}@main
 `;
 
@@ -320,7 +350,7 @@ ${setupNodeWith}${cacheLine}
         return;
       }
       operations.push(`refresh ${rel} (→ latest PR-only workflow; backup ${path.basename(workflowPath)}.bak)`);
-      migrations.push(`refresh ${rel} to latest template (push 트리거 제거·concurrency 취소·cache·docs-only 분기)`);
+      migrations.push(`refresh ${rel} to latest template (push 트리거 제거·concurrency 취소·timeout-minutes·cache·local-first 증거 판정)`);
       if (!dryRun) {
         fs.copyFileSync(workflowPath, `${workflowPath}.bak`);
         fs.writeFileSync(workflowPath, content, "utf8");
@@ -333,9 +363,10 @@ ${setupNodeWith}${cacheLine}
       // 구버전 하네스 CI(서버 push 게이트가 남아 있거나 concurrency 취소가 없음)는
       // squash-merge마다 게이트를 재실행하는 등 CI 분을 낭비한다. 재설치가 아니라 형태
       // 교체가 필요하므로 --refresh-workflow를 넛지한다(자동 교체는 커스텀 보존 위해 안 함).
-      if (!existing.includes("concurrency:") || /\n\s*push:\s*(\n|$)/.test(existing)) {
+      const outdated = auditWorkflowText(rel, existing).find((f) => f.code === "harness-ci-outdated");
+      if (outdated) {
         warnings.push(
-          `${rel}이 구버전 하네스 CI입니다(서버 push 게이트 또는 concurrency 취소 없음 → CI 분 낭비). "/lph-init --refresh-workflow"로 최신 PR-only 워크플로로 교체하세요(먼저 --dry-run; 기존은 .bak 백업).`,
+          `${rel}이 구버전 하네스 CI입니다(${outdated.message.replace(/^하네스 CI가 구버전 형태입니다: /, "")} → CI 분 낭비). "/lph-init --refresh-workflow"로 최신 PR-only 워크플로로 교체하세요(먼저 --dry-run; 기존은 .bak 백업).`,
         );
       }
       return;
@@ -451,8 +482,14 @@ function seedKnowledge() {
 // (install-hooks.mjs의 provider-mode 규약과 동일). git 저장소가 아니면 건너뛴다.
 function ensureGitHooks() {
   let hooksDir;
+  let commonDir;
   try {
     hooksDir = execFileSync("git", ["rev-parse", "--git-path", "hooks"], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    commonDir = execFileSync("git", ["rev-parse", "--git-common-dir"], {
       cwd: projectRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -462,25 +499,78 @@ function ensureGitHooks() {
     return;
   }
   const absoluteHooksDir = path.resolve(projectRoot, hooksDir);
+  const absoluteCommonDir = path.resolve(projectRoot, commonDir);
+  const engineDir = path.join(harnessRoot, "scripts", "harness");
+  const hookLines = {
+    "pre-commit": [`node "$LPH_ENGINE/artifact-check.mjs" || exit 1`],
+    "commit-msg": [
+      `node "$LPH_ENGINE/verify-commit-msg.mjs" "$1" || exit 1`,
+      "# 로컬 gate가 이 커밋 트리 그대로 통과했으면 Harness-Gate trailer를 붙인다(CI local-first의 증거). 실패해도 커밋은 막지 않는다.",
+      `node "$LPH_ENGINE/gate-evidence.mjs" trailer "$1"`,
+    ],
+  };
+
+  ensureLocalExcludes(absoluteCommonDir);
+
+  // core.hooksPath가 git 디렉터리 밖(husky의 .husky/ 같은 추적 디렉터리, 또는 전역 훅 디렉터리)을
+  // 가리키면 쓰지 않는다. 추적 디렉터리에 쓰면 이 머신의 절대경로가 커밋되고, 전역 디렉터리에 쓰면
+  // 무관한 저장소까지 영향을 받는다. 훅 매니저 설정에 이어 붙일 줄만 안내한다.
+  if (!isInside(absoluteHooksDir, absoluteCommonDir)) {
+    // 옛 init(v2.18 이하)은 이 위치에도 marker 훅을 썼다. 그 훅은 가드 없이 옛 플러그인 경로를 부르므로, 경로가
+    // 정리되면 모든 커밋을 막는다 — 이미 있는 하네스 훅만 가드가 든 본문으로 갱신한다(새로 만들지는 않는다).
+    let refreshed = 0;
+    for (const name of Object.keys(hookLines)) {
+      const existingPath = path.join(absoluteHooksDir, name);
+      if (pathExists(existingPath) && readText(existingPath).includes(`llm-project-harness ${name}`)) {
+        operations.push(`update ${relative(existingPath)} (existing harness hook outside the git dir)`);
+        writeHook(existingPath, hookBody(name, engineDir, hookLines[name]));
+        refreshed += 1;
+      }
+    }
+    if (refreshed > 0) {
+      warnings.push(
+        `core.hooksPath(${relative(absoluteHooksDir)})에 있던 옛 하네스 훅을 가드가 든 본문으로 갱신했습니다. 이 디렉터리가 추적된다면 이 머신의 플러그인 절대경로가 커밋됩니다(다른 머신에서는 경로가 없어 조용히 건너뜀) — 가능하면 훅 매니저의 로컬 전용 설정으로 옮기세요.`,
+      );
+      return;
+    }
+    operations.push(`skip git hooks (core.hooksPath=${relative(absoluteHooksDir)} is outside the git dir)`);
+    warnings.push(
+      `core.hooksPath가 git 디렉터리 밖(${relative(absoluteHooksDir)})이라 하네스 훅을 설치하지 않았습니다. 훅 매니저(husky 등)의 commit-msg에 다음 블록을 이어 붙이세요(경로가 없는 머신에서는 건너뛰도록 가드가 들어 있습니다. 추적 파일이면 이 머신 경로가 커밋되니 가능하면 로컬 전용 설정에): LPH_ENGINE="${engineDir}"; if [ -d "$LPH_ENGINE" ]; then node "$LPH_ENGINE/verify-commit-msg.mjs" "$1" || exit 1; node "$LPH_ENGINE/gate-evidence.mjs" trailer "$1"; fi — pre-commit에는 같은 가드로 node "$LPH_ENGINE/artifact-check.mjs" || exit 1. commit-msg 줄이 없으면 로컬 gate 증거가 커밋에 안 붙어 CI가 매번 full로 돕니다.`,
+    );
+    return;
+  }
   if (!dryRun) fs.mkdirSync(absoluteHooksDir, { recursive: true });
 
-  const checkScript = path.join(harnessRoot, "scripts", "harness", "artifact-check.mjs");
-  const verifyMsgScript = path.join(harnessRoot, "scripts", "harness", "verify-commit-msg.mjs");
-  installHook(absoluteHooksDir, "pre-commit", `node "${checkScript}"`);
-  installHook(absoluteHooksDir, "commit-msg", `node "${verifyMsgScript}" "$1"`);
+  installHook(absoluteHooksDir, "pre-commit", engineDir, hookLines["pre-commit"]);
+  installHook(absoluteHooksDir, "commit-msg", engineDir, hookLines["commit-msg"]);
 }
 
-function installHook(hooksDir, name, command) {
+function hookBody(name, engineDir, lines) {
   const marker = `llm-project-harness ${name}`;
-  const hookPath = path.join(hooksDir, name);
-  const rel = relative(hookPath);
-  const body = `#!/bin/sh
+  return `#!/bin/sh
 # >>> ${marker} >>>
 # Installed by /lph-init (scripts/harness/init.mjs).
 # Remove this file to opt out.
-${command}
+LPH_ENGINE="${engineDir}"
+if [ ! -d "$LPH_ENGINE" ]; then
+  echo "[lph] 하네스 훅 엔진 경로가 없습니다: $LPH_ENGINE" >&2
+  echo "[lph] 플러그인 갱신으로 옛 버전이 정리된 것입니다. 이 저장소에서 /lph-init을 다시 실행해 훅을 다시 구우세요. 이번 ${name}은 로컬 검사 없이 진행합니다 — PR로 가면 CI가 검사하지만, main에 직접 커밋하면 지금은 아무것도 검사하지 않습니다." >&2
+  exit 0
+fi
+${lines.join("\n")}
 # <<< ${marker} <<<
 `;
+}
+
+function installHook(hooksDir, name, engineDir, lines) {
+  const marker = `llm-project-harness ${name}`;
+  const hookPath = path.join(hooksDir, name);
+  const rel = relative(hookPath);
+  // 훅 본문에는 init 시점의 플러그인 절대경로를 굽는다(세션 밖에선 \${CLAUDE_PLUGIN_ROOT}가 없다).
+  // 플러그인이 갱신되며 옛 버전 디렉터리가 정리되면 그 경로가 사라지는데, 그때 훅이 MODULE_NOT_FOUND로
+  // 실패하면 모든 커밋이 막히고 복구 안내도 없다. 그래서 경로가 없으면 재-init 안내를 남기고 통과시킨다
+  // (fail-open: 로컬 편의 계층만 빠지고, PR CI의 harness:check와 증거 없는 full gate는 그대로 돈다).
+  const body = hookBody(name, engineDir, lines);
 
   if (!pathExists(hookPath)) {
     operations.push(`install ${rel}`);
@@ -492,8 +582,9 @@ ${command}
     writeHook(hookPath, body);
     return;
   }
+  const commands = lines.filter((line) => !line.startsWith("#")).map((line) => line.replace(/\$LPH_ENGINE/g, engineDir));
   operations.push(`kept ${rel} (non-harness hook)`);
-  warnings.push(`기존 ${name} 훅이 있어 덮지 않았습니다. \`${command}\`를 직접 이어 붙이거나 훅을 비우고 다시 실행하세요.`);
+  warnings.push(`기존 ${name} 훅이 있어 덮지 않았습니다. 다음을 직접 이어 붙이거나 훅을 비우고 다시 실행하세요: ${commands.join(" ; ")}`);
 }
 
 function writeHook(hookPath, body) {
@@ -501,6 +592,40 @@ function writeHook(hookPath, body) {
   fs.mkdirSync(path.dirname(hookPath), { recursive: true });
   fs.writeFileSync(hookPath, body, "utf8");
   fs.chmodSync(hookPath, 0o755);
+}
+
+// 커밋되지 않는 로컬 exclude에 에이전트 런타임 산출물 경로를 marker 블록으로 넣는다(멱등).
+function ensureLocalExcludes(commonDir) {
+  const excludePath = path.join(commonDir, "info", "exclude");
+  const block = `# >>> ${LOCAL_EXCLUDE_MARKER} >>>\n${LOCAL_EXCLUDES.join("\n")}\n# <<< ${LOCAL_EXCLUDE_MARKER} <<<\n`;
+  const current = pathExists(excludePath) ? readText(excludePath) : "";
+  const pattern = new RegExp(`# >>> ${escapeRegExp(LOCAL_EXCLUDE_MARKER)} >>>[\\s\\S]*?# <<< ${escapeRegExp(LOCAL_EXCLUDE_MARKER)} <<<\\n?`);
+  const next = pattern.test(current)
+    ? current.replace(pattern, block)
+    : `${current}${current && !current.endsWith("\n") ? "\n" : ""}${block}`;
+  if (next === current) return;
+  operations.push(`${pattern.test(current) ? "update" : "add"} local excludes (.git/info/exclude: ${LOCAL_EXCLUDES.join(" ")})`);
+  if (dryRun) return;
+  fs.mkdirSync(path.dirname(excludePath), { recursive: true });
+  fs.writeFileSync(excludePath, next, "utf8");
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+// ─── CI 분 낭비 감사 ─────────────────────────────────────────────────────────
+// 모든 워크플로를 읽어 분 낭비 형태를 보고한다(ci-audit.mjs). 소비자 커스텀 워크플로는 고치지 않는다 —
+// 스킬이 이 목록을 사용자에게 보여 주고 확인을 받은 뒤에만 편집한다. dry-run에서는 아직 쓰지 않은
+// 템플릿이 아니라 디스크의 현재 상태를 감사한다.
+function runCiAudit() {
+  try {
+    // 하네스 CI 구버전은 ensureWorkflow 경고가 이미 다루므로 중복 보고하지 않는다.
+    ciAuditFindings = auditWorkflows(projectRoot).findings.filter((f) => f.code !== "harness-ci-outdated");
+  } catch {
+    ciAuditFindings = [];
+  }
 }
 
 // ─── 옛 설치 이관 ────────────────────────────────────────────────────────────
@@ -806,6 +931,12 @@ function writeReport() {
     "",
     ...(residuals.length ? residuals.map((r) => `- ${r}`) : ["- None"]),
     "",
+    "## CI audit (GitHub Actions 분 낭비)",
+    "",
+    "> 커스텀 워크플로는 init이 고치지 않습니다. 고칠지 사용자 확인 후 편집하세요.",
+    "",
+    ...(ciAuditFindings.length ? formatFindings(ciAuditFindings) : ["- None"]),
+    "",
   ].join("\n");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, content, "utf8");
@@ -824,6 +955,10 @@ function printSummary() {
   if (residuals.length > 0) {
     console.log("- 잔존 참조(수동 후속 필요, 자동 수정 안 함; docs/raw/**는 의도적으로 제외):");
     for (const r of residuals) console.log(`  · ${r}`);
+  }
+  if (ciAuditFindings.length > 0) {
+    console.log("- CI 감사(분 낭비 형태, 자동 수정 안 함 — 고칠지 사용자 확인 후 편집):");
+    for (const line of formatFindings(ciAuditFindings, { prefix: "  · " })) console.log(line);
   }
   if (!dryRun) {
     console.log("다음: /plugin marketplace add rlatndud9090/llm-project-harness 로 마켓플레이스를 등록하고 플러그인을 활성화하세요.");

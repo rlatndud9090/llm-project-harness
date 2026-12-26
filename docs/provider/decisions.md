@@ -9,7 +9,7 @@
 - 결정이 폐기되면 항목을 지우지 않고 "폐기됨"으로 표시한다.
 - 이 저장소의 사용자는 하네스 소유자 한 사람이다. "사용자 결정"은 그 사람이 직접 내린 결정이다.
 
-목차: 1 배포·플러그인(D-01~11) / 2 CI(D-12~14) / 3 승인 정책(D-15~23) / 4 격리·PR 가드(D-24~28) / 5 세션 UX(D-29~30, D-51) / 6 지식 계층(D-31~34) / 7 위키(D-35~37) / 8 리뷰·가이드·토큰(D-38~41, D-47) / 9 작업 방식(D-42~46) / 10 디자인 결정(D-48, D-50) / 11 모델 라우팅(D-49)
+목차: 1 배포·플러그인(D-01~11, D-54) / 2 CI(D-12~14, D-52~53) / 3 승인 정책(D-15~23) / 4 격리·PR 가드(D-24~28) / 5 세션 UX(D-29~30, D-51) / 6 지식 계층(D-31~34) / 7 위키(D-35~37) / 8 리뷰·가이드·토큰(D-38~41, D-47) / 9 작업 방식(D-42~46) / 10 디자인 결정(D-48, D-50) / 11 모델 라우팅(D-49)
 
 ---
 
@@ -68,6 +68,7 @@
 
 - 결정: 소비자 로컬 전체 게이트 진입점은 문서화로만 안내한다(pre-commit 훅, `git commit`, `/lph:artifact-validation` 스킬, CI). 커밋되는 `npm run gate` 같은 shim을 재도입하지 않는다.
 - 근거: 커밋된 스크립트는 세션 밖에서 플러그인 경로를 안정적으로 찾을 수 없다. baked 경로나 탐색 경로는 이식되지 않고, 버전 결합 문제가 재발한다.
+- 보충(v2.19.0): 세션 안 진입점은 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`다. 소비 레포에는 `npm run harness:gate`가 없으므로 소비자용 스킬은 그 명령을 지시하지 않는다(리뷰 루프 스킬이 지시하던 것을 바로잡음). commit-msg 훅은 로컬 gate 증거 trailer도 붙인다(D-53).
 - 시점: 2026-08-10, v2.2.0 (7a531d2), 안건 C1
 - 재론: 플러그인 경로를 세션 밖에서 안정적으로 해석하는 공식 방법이 생기면.
 
@@ -103,6 +104,14 @@
 - 시점: 옛 게이트 폐기는 2026-08-08 v2.0.0, 진단 도구 신설은 2026-08-11 v2.3.0
 - 재론: 없음.
 
+<a id="d-54"></a>
+### D-54 새 저장소는 `/lph-new`로 세운다. 생성물은 1회 생성 후 프로젝트 소유
+
+- 결정: 빈 폴더나 커밋이 없는 새 저장소를 하네스 표준 저장소로 세우는 스킬 `/lph-new`(엔진 `new-repo.mjs`)를 둔다. 엔진은 결정적인 로컬 작업만 한다: `git init`(main, 커밋 없는 master는 main으로), 없을 때만 `.gitignore`·`.gitattributes`·`.editorconfig`·`.nvmrc`(짝수=LTS major일 때만)·`README.md`·`package.json`, 그다음 `init.mjs`(배선·CI·훅), `--commit`이면 초기 커밋. 이미 커밋이 있는 저장소나 `.harness.json`이 있는 저장소에서는 멈추고 `/lph-init --retrofit`·`/lph-doctor`로 보낸다. 스택을 정하지 않았을 때의 `lint`·`build`·`test:run`은 센티널 `[lph:not-configured]`를 출력하는 자리표시이고, `gate.mjs`가 이를 "not configured" WARNING으로 공시하며 로컬 gate 증거를 남기지 않는다. 원격 생성(`gh repo create`)·push·레포 설정은 바깥에 공개되는 일이라, 프로토콜이 `publish-check` 출력(계정·scope·비밀 의심 파일)을 보여 주고 따로 확인받은 뒤에만 한다. 생성 파일은 이후 프로젝트 소유이며 하네스가 drift를 맞추거나 refresh하지 않는다(D-06 발자국 불변).
+- 근거: 사용자 요청(2026-12-26) "우리가 지금 레포를 부트스트랩하는 스킬이 따로 없잖아. 현재 폴더에 git 세팅하고, 기본적인 설정들 넣는거. 그런거 도와주는 스킬이 하나 있고 그 안에 ci관련 세팅도 들어가면 좋을듯." 이름의 "bootstrap"은 지식 소급 부트스트랩(D-32)과 겹쳐 피했다. 자리표시가 "ok"로 보이면 아무것도 검증하지 않은 가짜 green이 되므로 센티널로 구분한다.
+- 시점: 2026-12-26, v2.19.0
+- 재론: 없음. 생성물을 하네스가 계속 소유·갱신하자는 제안은 D-06과 함께 검토한다.
+
 ---
 
 ## 2. CI
@@ -114,6 +123,7 @@
 - 근거: merge 후 재실행의 정체는 squash-merge 커밋이 push 게이트를 트립하던 것이었다. 소비자의 모든 코드는 PR을 거치므로 PR 게이트가 커버하고, main 직접 push의 승인·정합 검사는 로컬 pre-commit(`harness:check`)이 맡는다.
 - 시점: 2026-08-15, v2.4.0 (d479712)
 - 재론: 소비자가 main 직접 push를 정상 흐름으로 쓰게 되면.
+- 보충(v2.19.0): "PR 게이트가 커버"는 이제 harness:check에 대해서만 무조건이다. lint·build·test는 D-52 local-first 규칙에 따라 로컬 gate 증거가 없을 때 PR 게이트가 맡는다.
 
 <a id="d-13"></a>
 ### D-13 docs-only 최적화를 `paths-ignore`로 바꾸지 않는다. `harness:check`는 항상 실행
@@ -130,6 +140,24 @@
 - 근거: 검사를 건너뛰는 쪽의 오판은 되돌릴 수 없는 누락이다. 소비자 stale-base 갭은 브랜치 보호의 "require branches up to date"로 닫도록 `lph-init`에서 권고한다.
 - 시점: 2026-08-15, v2.4.0
 - 재론: 없음.
+- 개정(2026-12-26, v2.19.0, [D-52](#d-52)): 코드 변경 PR의 기본 스코프는 local-first다. "판정 불가면 full" 원칙은 그대로이고, **로컬 gate 증거가 없거나 head 트리와 맞지 않으면 판정 불가로 본다.** 그래서 증거 없는 코드 PR은 지금도 full이다. stale-base 갭의 완화책인 브랜치 보호는 Free 개인 private 레포에서 쓸 수 없다는 점이 확인되어, local-first는 "브랜치가 PR base를 포함"을 증거 인정 조건으로 직접 검사한다.
+
+<a id="d-52"></a>
+### D-52 소비자 CI 기본 정책은 local-first(증거 기반). full은 증거가 없을 때
+
+- 결정: composite action의 `policy` 기본값을 `local-first`로 한다(대안 `full` = 예전 동작). `harness:check`는 항상 돈다. 의존성 설치·lint·build·test는 다음을 **모두** 만족할 때만 건너뛴다: PR에 `ci:full` 라벨이 없다, PR 전체(base...head)에 환경 민감 파일(package.json·lockfile·런타임 버전 파일·`.npmrc`·`.gitmodules`·`.gitattributes`·`.github/workflows|actions/`·`patches/` 등)이 없다, base 동기화 merge가 끌어온 변경에도 환경 파일이 없다, 대소문자만 다른 경로 쌍이 없다(rename 감지를 끈 diff 기준이라 내용까지 바꾼 대소문자 rename도 잡는다), fork가 아닌 같은 저장소의 PR이다, 브랜치가 PR base를 포함하고 CI가 checkout한 머지 트리가 head 트리와 같다, PR 커밋에 head 트리와 같은 값의 `Harness-Gate` trailer가 있다. 변경 목록은 rename 감지를 끄고 뽑는다(기본 rename 감지는 원래 경로를 숨겨 `src/`→`docs/` 이동을 docs 전용으로 오판한다). docs/ 전용 PR은 증거 없이도 check-only다(D-13 유지). 하나라도 어긋나거나 판정할 수 없으면 full이다. 템플릿은 `with: policy`를 쓰지 않아 중앙 기본값을 따르고, job에 `timeout-minutes: 20`을 둔다. full 강제는 `ci:full` 라벨 + 새 push다. `workflow_dispatch`와 draft skip은 두지 않는다.
+- 근거: 사용자 요청(2026-12-26) "하네스 기반으로 개발하면 개발단계와 커밋전 단계에서 충분히 테스트같은거 로컬에서 돌리고 들어가는데, 굳이 ci에서 계속 돌고, pr loop 스킬에 의해서 계속 pr올린 브랜치에 푸쉬할때마다 ci가 또돌고 그런게 너무 많았어. 레포마다 개별적으로 개선하기 힘드니까, 니가 세팅해주면 좋겠어." GitHub는 job마다 분을 올림해 과금하고(10초 job도 1분) 기본 timeout은 360분이다. "로컬에서 이미 돌았다"를 신뢰가 아니라 **트리 해시 증거**로 확인하므로 D-14의 fail-safe와 양립한다. 증거는 `/lph-init`을 다시 돌려 commit-msg 훅이 깔린 저장소에서만 생기므로, 기본값을 중앙에서 바꿔도 아직 갱신하지 않은 저장소는 그대로 full이다. 환경 파일은 증분이 아니라 PR 전체로 본다 — 증분만 보면 앞선 full이 취소·실패된 뒤 코드만 고친 push가 green을 내 환경 변경이 한 번도 full을 통과하지 않은 채 묻힌다. `workflow_dispatch` 체크는 PR 체크에 나타나지 않고 브랜치 tip만 검사하며, draft skip은 harness:check까지 건너뛰어 D-13에 어긋난다.
+- 잔여 위험: trailer는 손으로 쓸 수 있다(사람·에이전트는 쓰지 않는다 — D-17과 같은 종류의 인용 진위 잔여). 외부 기여자는 이 전제 밖이라 fork PR은 무조건 full이다. 머지 뒤 main이 움직여도 열린 PR을 다시 검증하지 않는 것은 예전과 같다. `.env` 의존·TZ 같은 로컬 전용 환경 차이는 목록으로 잡을 수 없다. 대소문자 import 오류는 rename만 잡는다.
+- 시점: 2026-12-26, v2.19.0
+- 재론: 증거 조건을 줄이는(신뢰로 대체하는) 제안은 D-14와 함께 재론 금지. 조건 추가(새 환경 파일 등)는 가능.
+
+<a id="d-53"></a>
+### D-53 로컬 gate 증거는 commit-msg trailer로 남긴다. pre-push 차단 훅은 두지 않는다
+
+- 결정: `gate.mjs`가 full로 통과하고, 시작 전과 끝난 뒤 작업 트리(미추적·비무시 파일 포함) 해시가 같으면 그 해시를 `<git-common-dir>/lph/gate-pass`에 남긴다(CI 러너에서는 남기지 않음). commit-msg 훅은 커밋될 index 트리가 스탬프에 있으면 `Harness-Gate: <tree>` trailer를 붙이고, 없으면 옛 trailer를 지운다. 훅은 구운 엔진 경로가 사라지면 재-init 안내를 남기고 통과한다(fail-open). `core.hooksPath`가 git 디렉터리 밖이면 훅을 쓰지 않고 이어 붙일 줄을 안내한다. 에이전트 런타임 산출물(`.claude/worktrees/`, `.playwright-cli/`, `.omc/` 등)은 커밋되지 않는 `info/exclude`에 넣는다. CI가 증거를 못 받으면 full로 돌 뿐 막지 않는다.
+- 근거: 처음 설계한 pre-push 차단 훅(스탬프가 없으면 훅 안에서 gate를 돌리거나 push를 막음)은 적대 검토에서 기각했다. linked worktree에서 git이 export한 `GIT_DIR`이 훅 안 gate의 테스트로 새어 임시 저장소 커밋이 실제 작업 브랜치에 들어갔고(실측), 훅 안 full gate는 에이전트 Bash 기본 타임아웃(120초)과 SSH 유휴 끊김에 걸려 무인 흐름을 멈춘다. husky(추적 디렉터리 훅)와 commit-protocol(무관 파일을 빼고 커밋)과도 충돌한다. trailer 방식은 실패해도 CI 분이 조금 더 들 뿐 검증 누락이나 wedge가 없다. 작업 트리 전체를 키로 잡아, 새 파일을 git add 하지 않고 커밋한 경우에도 트리가 달라 CI가 full로 잡는다. index 복사본은 원본보다 과거 mtime으로 맞춰 git의 racy 보호를 지킨다(지금 시각이면 같은 초·같은 크기로 바뀐 파일을 옛 내용으로 해싱해 검사하지 않은 트리를 스탬프한다 — 간헐 실패로 발견). submodule 작업 트리에 미커밋 변경이 있으면 gitlink만으로는 내용을 대표하지 못해 증거를 남기지 않는다.
+- 시점: 2026-12-26, v2.19.0
+- 재론: pre-push에서 gate를 돌리거나 push를 막는 안은 위 근거가 해소되기 전에는 재론 금지.
 
 ---
 
@@ -142,6 +170,7 @@
 - 근거: 사용자의 실제 실패는 애매한 발화를 승인으로 오인해 구현으로 돌진하는 비악의적 drift였고, 이 구조가 이를 막는다.
 - 시점: 2026-07-02 대폭 강화. 버전 미상(v1 이전).
 - 재론: 구조 약화 제안(가드 완화, transport 가드 제거 등)은 재론 금지. 강화는 가능.
+- 보충(v2.19.0): "CI가 유일한 우회 불가 계층"은 harness:check(승인 원장·정합)에 대한 말이다. lint·build·test는 D-52에 따라 로컬 gate 증거가 맞으면 CI에서 건너뛴다.
 
 <a id="d-16"></a>
 ### D-16 별도 사람 승인 커밋, git-author 대조는 기각

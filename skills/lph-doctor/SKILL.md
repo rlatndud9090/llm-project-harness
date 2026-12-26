@@ -40,6 +40,17 @@ status와 별개로 `- 지식:` 줄이 나온다(진단만). 미활성이면 fin
 --bootstrap`(많음) 또는 `knowledge.mjs seed`(적음)를, 부트스트랩 진행 중이면 `bootstrap status`·재개를,
 기록 대기가 있으면 `/knowledge-distill --consolidate`를 사용자에게 안내한다. 활성화는 옵트인이므로 임의로 만들지 않는다.
 
+## 훅·CI 점검
+
+status와 별개로 문제가 있을 때만 줄이 나온다(진단만).
+
+- `- 훅:` — commit-msg 훅이 없거나 옛 버전이거나, 구운 엔진 경로가 사라졌거나, `core.hooksPath`가 git
+  디렉터리 밖이다. 로컬 gate 증거 trailer가 안 붙어 CI가 매번 full로 돈다. 조치는 `/lph-init` 재실행
+  (hooksPath 밖이면 init이 알려 준 commit-msg 줄을 훅 매니저에 이어 붙인다).
+- `- CI:` — 분 낭비 형태(구버전 하네스 CI, 필터 없는 push, timeout 없는 job, 중복 gate, 비싼 러너 등).
+  구버전 하네스 CI는 `/lph-init --refresh-workflow --dry-run`부터, 커스텀 워크플로는 제안 패치를 보여 주고
+  사용자 확인 후에만 편집한다. 전체: `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/ci-audit.mjs"`.
+
 ## 규율
 
 doctor는 **진단만** 한다. 실제 복구(`/lph-init` 재실행 등)는 사용자에게 상태를 보고한 뒤

@@ -18,7 +18,7 @@
     - PRD 수용 기준별 검증 방법이 있다.
     - 핵심 logic과 data contract는 단위 테스트 또는 검증 스크립트로 고정된다.
     - UI 변경은 자동 테스트 또는 명시적 수동 검증으로 증거가 남는다.
-    - `npm run harness:gate` 결과를 읽고 보고한다.
+    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"` 결과를 읽고 보고한다.
     - 검증하지 못한 범위는 `Not-tested:` 또는 notes에 남긴다.
     - ADR이 있으면, 거기 기록된 결정이 실제 구현/구조에 반영됐는지(결정↔구현 정합성) 확인한다.
     - 브리핑에 포함된 구현 지침 발췌의 검증 항목(극단 케이스: 최장 입력·최소 뷰포트·타
@@ -41,7 +41,7 @@
     4. UI는 smoke/interaction/viewport 관점으로 확인한다.
     5. ADR이 있으면 거기 기록된 결정이 실제 구현/구조에 반영됐는지 cross-check한다.
     6. 실패하면 원인을 분류해 담당 role에 돌려준다.
-    7. 마지막에는 `npm run harness:gate`를 실행하고 출력까지 확인한다.
+    7. 마지막에는 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 실행하고 출력까지 확인한다.
   </Execution_Protocol>
 
   <Output_Format>

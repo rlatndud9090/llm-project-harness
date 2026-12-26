@@ -103,8 +103,8 @@ PR 본문(Phase 4)에 새로 등록한 ID가 있으면 `## 지식 등록` 섹션
 ## Phase 2: 통합 게이트
 
 ```sh
-npm run harness:ingest -- docs/raw/<type>/<slug>
-npm run harness:gate
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/wiki-ingest.mjs" docs/raw/<type>/<slug>
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"
 ```
 
 최종 확정으로 status가 바뀐 뒤 `harness:gate`(= `harness:check` + lint + build + test:run)를
@@ -127,20 +127,21 @@ merge 커밋이 남아도 된다; rebase·force-push는 하지 않는다). Phase
 한다 — `git status --porcelain`이 비어 있지 않으면 merge하지 않고 남은 변경부터 `commit-protocol`로
 커밋한다(merge 충돌 뒤 `--abort`가 미커밋 변경을 복원하지 못할 수 있어서다).
 
-```sh
-git status --porcelain            # 비어 있어야 한다
-git fetch <remote> <base>
-git merge --no-edit <remote>/<base>
-```
+절차는 `commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」의 1–5단계를 그대로
+따른다(각 명령을 따로 실행하고 종료코드를 확인한다 — 이어 붙인 블록은 충돌·gate 실패 뒤에도 커밋까지 흘러간다):
+작업 트리 확인 → `git fetch <remote> <base>` → `git merge-base --is-ancestor <remote>/<base> HEAD`(성공이면 끝) →
+`git merge --no-commit --no-ff <remote>/<base>` → 충돌 해결 → `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`
+(실패하면 커밋하지 않고 merge 상태에서 고쳐 재판정) → `git commit --no-edit`.
 
-- 이미 최신이면(`Already up to date`) 그대로 Phase 4로 간다.
+- 이미 최신이면(`merge-base --is-ancestor`가 성공) merge 없이 그대로 Phase 4로 간다.
+- 순서는 merge(커밋 안 함) → 충돌 해결 → gate → commit이다. gate를 통과시킨 뒤 커밋해야 commit-msg
+  훅이 merge 커밋에 `Harness-Gate` trailer를 붙이고, CI(local-first)가 그 증거로 `harness:check`만
+  돈다(정본: `commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」).
 - 충돌이 생성 산출물(`docs/wiki/**` 등 하네스 생성기가 쓰는 파일)뿐이면 손으로 병합하지 않는다 —
-  base 쪽을 받은 뒤 생성기(`harness:ingest -- docs/raw/<type>/<slug>`)를 다시 돌려 해소하고 merge
-  커밋을 마친다.
+  base 쪽을 받은 뒤 생성기(`wiki-ingest.mjs docs/raw/<type>/<slug>`)를 다시 돌려 해소하고 gate로 간다.
 - 코드·문서 본문 충돌이 있으면 `git merge --abort`로 되돌리고(커밋된 상태라 안전하다) 충돌 파일
   목록을 보고한 뒤 멈춘다.
-- merge로 base 변경이 실제로 들어왔으면 Phase 2의 `harness:gate`를 다시 신선하게 돌린 뒤 push한다.
-  실패하면 고쳐서 커밋하고 다시 판정한다.
+- gate가 실패하면 merge 상태에서 고친 뒤 다시 판정하고, 통과하면 그 수정까지 포함해 merge 커밋을 만든다.
 
 ## Phase 4: Push와 PR 생성
 

@@ -28,6 +28,13 @@
 
 ---
 
+## 2.19.0
+
+- (배선) `/lph-init` 재실행(먼저 `--dry-run`). commit-msg 훅이 로컬 gate 증거(`Harness-Gate` trailer)를 붙이게 되고, 훅 엔진 경로가 사라지면 막지 않고 재-init을 안내하며, `.git/info/exclude`에 에이전트 산출물 경로(`.claude/worktrees/`·`.playwright-cli/`·`.omc/` 등)가 들어간다. 다시 돌리기 전까지는 trailer가 없어 CI가 예전처럼 full로 돈다(안전하지만 분 절감 없음).
+- (배선) 하네스 CI 워크플로가 구버전(`timeout-minutes` 없음·concurrency 없음·push 트리거)이면 `/lph-init`이 경고한다. `/lph-init --refresh-workflow --dry-run`으로 확인한 뒤 교체한다(기존은 `.bak`). 손수 넣은 job이 있으면 직접 병합한다.
+- (산출물) CI 기본 정책이 local-first로 바뀌었다. 코드 변경마다 full을 계속 원하면 `harness.yml`의 action 스텝에 `with:` / `policy: full`을 더한다. full을 한 번 강제하려면 PR에 `ci:full` 라벨을 달고 새로 push한다.
+- (산출물) `/lph-init` 출력의 "CI 감사"가 커스텀 워크플로의 분 낭비 형태(전 브랜치 push+PR 이중 실행·timeout 없음·macOS 러너 등)를 보고한다. init은 고치지 않으니 필요한 것만 직접 고친다.
+
 ## 2.18.0
 
 - (없음)

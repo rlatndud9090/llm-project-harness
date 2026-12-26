@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { recordStamp, treeChangedPaths, workingTreeHash } from "./gate-evidence.mjs";
 
 // The harness artifact check ships in the plugin, so a consuming project has no
 // `harness:check` npm script to run. Resolve the sibling engine script and invoke
@@ -39,9 +40,51 @@ const maxBuffer = Number(process.env.HARNESS_GATE_MAX_BUFFER) || 64 * 1024 * 102
 const checkOnly = process.argv.includes("--check-only");
 const steps = checkOnly ? ["harness:check"] : ["harness:check", "lint", "build", "test:run"];
 
+// 스택을 아직 정하지 않은 저장소의 자리표시 스크립트(`/lph-new`가 만든다)는 이 센티널을 출력하고
+// exit 0한다. gate는 이를 통과로 세지 않고 WARNING으로 공시하며, 로컬 gate 증거도 남기지 않는다
+// (아무것도 검증하지 않았는데 "통과"로 보이는 가짜 green을 막는다).
+const UNCONFIGURED_SENTINEL = "[lph:not-configured]";
+const unconfiguredSteps = [];
+
+// 로컬 gate 증거(gate-evidence.mjs, D-53): full로 통과하면 검사한 작업 트리의 tree 해시를 스탬프로
+// 남겨, commit-msg 훅이 커밋에 `Harness-Gate` trailer를 붙이고 CI(local-first)가 full을 건너뛸 수
+// 있게 한다. 시작 전(T0)과 종료 후(T1) 트리가 같을 때만 기록한다 — 백그라운드 gate 도중의 편집이나
+// gate가 만든 산출물(tsbuildinfo·coverage·lint --fix)이 섞이면 "검사한 트리"를 특정할 수 없다.
+// CI 러너에서는 남길 이유가 없어 건너뛴다.
+const evidenceEnabled = !checkOnly && process.env.GITHUB_ACTIONS !== "true" && process.env.LPH_GATE_EVIDENCE !== "off";
+const treeBefore = evidenceEnabled ? workingTreeHash() : null;
+
 // process.exit()는 pending stdio를 flush하지 않아, 방금 write한 실패 전문 덤프가
 // 잘린 채 종료될 수 있다(Node 공식 문서 경고). exitCode만 세우고 자연 종료한다.
 process.exitCode = runGateSteps();
+if (process.exitCode === 0 && evidenceEnabled) recordEvidence();
+
+function recordEvidence() {
+  if (unconfiguredSteps.length > 0) {
+    console.log(`[harness:gate] evidence skipped: 설정되지 않은 스텝(${unconfiguredSteps.join(", ")})이 있어 로컬 검증 증거를 남기지 않습니다 — CI가 full로 돕니다.`);
+    return;
+  }
+  if (!treeBefore?.tree) {
+    // git 저장소가 아니면 증거 개념이 없다. 그 밖의 실패는 이유를 한 줄로 남긴다.
+    if (treeBefore?.error && !/not a git repository/i.test(treeBefore.error)) {
+      console.log(`[harness:gate] evidence skipped: ${treeBefore.error}`);
+    }
+    return;
+  }
+  const after = workingTreeHash();
+  if (after.tree !== treeBefore.tree) {
+    const changed = after.tree ? treeChangedPaths(treeBefore.tree, after.tree) : [];
+    const shown = changed.slice(0, 10).join(", ") + (changed.length > 10 ? ` 외 ${changed.length - 10}개` : "");
+    console.log(`[harness:gate] evidence skipped: gate 도중 작업 트리가 바뀌었습니다(${shown || "unknown"}). 산출물이면 .gitignore에 넣고, 편집 중이었다면 gate를 다시 돌리세요.`);
+    return;
+  }
+  try {
+    recordStamp(treeBefore.tree);
+    console.log(`[harness:gate] evidence: tree ${treeBefore.tree.slice(0, 12)} recorded — 이 트리 그대로 커밋하면 commit-msg 훅이 Harness-Gate trailer를 붙이고 CI는 harness:check만 돕니다.`);
+  } catch (err) {
+    console.log(`[harness:gate] evidence skipped: ${err.message}`);
+  }
+}
 
 function runGateSteps() {
   for (const script of steps) {
@@ -94,10 +137,16 @@ function runGateSteps() {
       }
     }
 
+    if (script !== "harness:check" && combinedOutput.includes(UNCONFIGURED_SENTINEL)) {
+      unconfiguredSteps.push(script);
+      console.log(`[harness:gate] WARNING: ${script} is not configured (placeholder script). Configure the real tool; this step verified nothing.`);
+      continue;
+    }
+
     console.log(`[harness:gate] ${script} ok`);
   }
 
-  console.log("[harness:gate] ok");
+  console.log(unconfiguredSteps.length > 0 ? `[harness:gate] ok (WARNING: not configured: ${unconfiguredSteps.join(", ")})` : "[harness:gate] ok");
   return 0;
 }
 

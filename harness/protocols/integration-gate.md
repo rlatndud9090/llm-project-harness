@@ -6,7 +6,7 @@
 ## 명령
 
 ```sh
-npm run harness:gate
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"
 ```
 
 내부 실행 순서이며, 순서를 바꾸지 않는다.
@@ -22,7 +22,7 @@ npm run test:run
 
 - 순서를 바꾸지 않는다.
 - 실패한 단계가 있으면 즉시 멈추고 원인을 수정한다.
-- 수정 후에는 `npm run harness:gate`를 처음부터 다시 실행한다.
+- 수정 후에는 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 처음부터 다시 실행한다.
 - 테스트 파일이 아직 없어 `--passWithNoTests`로 통과한 경우 final/report에 명시한다.
 - UI 변경이 있으면 `ui-verification.md`도 적용한다.
 - 실행만 하고 넘어가지 않는다. 각 단계의 fresh output을 읽고 성공/실패를 판단한다.

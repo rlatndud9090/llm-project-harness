@@ -111,6 +111,7 @@ integrator` role 체인이고, `$ralph`가 설치돼 있으면 가속기로 쓸 
 - [ADR Helper](protocols/adr-helper.md)
 - [Design Pick](protocols/design-pick.md)
 - [LPH Init](protocols/lph-init.md)
+- [LPH New](protocols/lph-new.md)
 - [기능 개발](protocols/feature-develop.md)
 - [PR 생성](protocols/make-pr.md)
 - [LPH Doctor](protocols/lph-doctor.md)
@@ -162,4 +163,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"
 (`scripts/harness/claude-approval-guard.mjs`)을 `/lph-init`이 opt-in으로 배선할 수 있다.
 
 `gate`는 `artifact-check`, `lint`, `build`, `test:run`을 순서대로 실행한다.
-실패하면 다음 단계로 넘어가지 않는다.
+실패하면 다음 단계로 넘어가지 않는다. 모두 통과하면 검사한 작업 트리를 로컬 증거로 남기고, 그 트리 그대로
+커밋하면 commit-msg 훅이 `Harness-Gate` trailer를 붙여 CI(policy local-first)가 lint·build·test를 다시 돌지
+않게 한다(`protocols/commit-protocol.md`의 "로컬 gate 증거" 절).
+
+새 저장소는 `$lph-new`(엔진 `new-repo.mjs`)로 세운다 — git 초기화·기본 설정 파일·하네스 배선·CI·훅·초기
+커밋까지 한 번에 하고, 원격 생성은 확인 후에만 한다(`protocols/lph-new.md`).

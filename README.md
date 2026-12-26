@@ -20,7 +20,7 @@ skills/             플러그인 스킬 어댑터
 hooks/              플러그인 훅 배선(hooks.json)
 action.yml          공용 composite GitHub Action(서버사이드 CI 게이트)
 harness/            공용 프로토콜, 역할 정의, raw/wiki 템플릿(source of truth)
-scripts/harness/    init, kickoff, wiki ingest, artifact check, gate 엔진 스크립트
+scripts/harness/    new-repo, init, kickoff, wiki ingest, artifact check, gate, ci-audit 엔진 스크립트
 ```
 
 `docs/` 네임스페이스는 소비 프로젝트 전용입니다. 이 하네스 저장소 안에는
@@ -51,8 +51,17 @@ scripts/harness/    init, kickoff, wiki ingest, artifact check, gate 엔진 스�
 목업을 브라우저로 띄우고, 고른 안과 의견을 제출받아 바로 이어서 작업합니다.
 보조 스킬로 `commit-protocol`(검증·명시적 스테이징·`관련 문서:` 링크 커밋),
 `wiki-ingest`(raw 작업 단위를 `docs/wiki`에 영역별 시간순으로 연결),
-`artifact-validation`·`ui-verification`(산출물·UI 검증)이 있고, 적용·진단은
+`artifact-validation`·`ui-verification`(산출물·UI 검증)이 있고, 새 저장소 생성은 `lph-new`, 적용·진단은
 `lph-init`·`lph-doctor`가 맡습니다.
+
+## 새 저장소 만들기 (`/lph-new`)
+
+빈 폴더(또는 커밋이 아직 없는 새 저장소)에서는 `/lph-new`를 실행합니다. git 초기화(`main`), 기본 설정
+파일(`.gitignore`·`.gitattributes`·`.editorconfig`·`.nvmrc`·`README.md`·`package.json`), 아래
+`/lph-init`과 같은 하네스 배선, 분 절약형 CI, git 훅, 초기 커밋을 한 번에 만듭니다. 스택을 고르면 공식
+스캐폴더를 먼저 돌리고, 원하면 공개 직전 점검과 확인을 거쳐 GitHub 원격 저장소까지 만듭니다. 이미 커밋이
+있는 저장소는 대상이 아니며 `/lph-init --retrofit`을 씁니다. 세부 절차는
+[LPH New 프로토콜](harness/protocols/lph-new.md)을 따릅니다.
 
 ## 소비 프로젝트에 장착하기
 
@@ -69,9 +78,13 @@ Claude Code에서 마켓플레이스를 등록·활성화한 뒤, 소비 프로�
 
 - `.harness.json` — 플러그인이 키로 삼는 루트 플래그(적용 표식 + 버전).
 - `.claude/settings.json` — 마켓플레이스 + `enabledPlugins` additive 병합(다른 키 보존).
-- `.github/workflows/harness.yml` — CI 게이트(공용 composite action 호출).
+- `.github/workflows/harness.yml` — CI 게이트(공용 composite action 호출). main-타겟 PR만 돌고,
+  기본 정책 local-first는 `harness:check`를 항상 돌리되 PR head 트리에 대한 로컬 gate 증거
+  (`Harness-Gate` trailer)가 있으면 lint·build·test 반복을 건너뜁니다. 증거가 없거나 의존성·CI 설정이
+  바뀌었으면 full로 돕니다(`with: policy: full`로 예전 동작, PR에 `ci:full` 라벨로 한 번만 full).
 - docs 스캐폴드(없을 때만) — `AGENTS.md`, `docs/raw/README.md`, `docs/wiki/index.md`.
-- (opt-in) git 훅 — `pre-commit`(하네스 검사)·`commit-msg`(`관련 문서:` 검증).
+- (opt-in) git 훅 — `pre-commit`(하네스 검사)·`commit-msg`(`관련 문서:` 검증 + 로컬 gate 증거 trailer).
+- CI 감사 — 기존 워크플로의 분 낭비 형태를 보고합니다(진단 전용, 커스텀 워크플로는 확인 후에만 수정).
 
 멱등합니다. 다시 실행해도 기존 파일은 덮지 않고, `.harness.json`은 version만 현재
 플러그인 버전으로 갱신하며, `.claude/settings.json`은 필요한 키만 병합합니다.

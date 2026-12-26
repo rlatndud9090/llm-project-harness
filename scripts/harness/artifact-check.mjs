@@ -66,6 +66,7 @@ function assertHarnessShape() {
     harnessPath("harness", "protocols", "session-start.md"),
     harnessPath("harness", "protocols", "lph-init.md"),
     harnessPath("harness", "protocols", "lph-doctor.md"),
+    harnessPath("harness", "protocols", "lph-new.md"),
     harnessPath("harness", "protocols", "design-pick.md"),
     harnessPath("harness", "protocols", "knowledge.md"),
     harnessPath("harness", "protocols", "knowledge-bootstrap.md"),
@@ -80,7 +81,11 @@ function assertHarnessShape() {
     harnessPath("harness", "templates", "wiki", "index.md"),
     harnessPath("harness", "templates", "knowledge", "index.md"),
     harnessPath("scripts", "harness", "design-pick.mjs"),
+    harnessPath("scripts", "harness", "ci-audit.mjs"),
+    harnessPath("scripts", "harness", "ci-scope.mjs"),
+    harnessPath("scripts", "harness", "gate-evidence.mjs"),
     harnessPath("scripts", "harness", "init.mjs"),
+    harnessPath("scripts", "harness", "new-repo.mjs"),
     harnessPath("scripts", "harness", "kickoff.mjs"),
     harnessPath("scripts", "harness", "knowledge.mjs"),
   ]) {
@@ -1092,13 +1097,14 @@ function assertHarnessAdapters() {
     { name: "prd helper", paths: [rootAdapterPath("skills", "prd-helper", "SKILL.md")] },
     { name: "adr helper", paths: [rootAdapterPath("skills", "adr-helper", "SKILL.md")] },
     { name: "design pick", paths: [rootAdapterPath("skills", "design-pick", "SKILL.md")] },
-    // kickoff/wiki-ingest/lph-init/lph-doctor are skill-only: their slash entry point is
+    // kickoff/wiki-ingest/lph-init/lph-doctor/lph-new are skill-only: their slash entry point is
     // the skill itself (`/kickoff` invokes the skill), and a same-named command would force
     // the plugin prefix on the skill (see assertNoCommandSkillNameCollision). The skill
     // fully carries the deterministic `node …/*.mjs` invocation, so no command is needed.
     { name: "kickoff", paths: [rootAdapterPath("skills", "kickoff", "SKILL.md")] },
     { name: "lph init", paths: [rootAdapterPath("skills", "lph-init", "SKILL.md")] },
     { name: "lph doctor", paths: [rootAdapterPath("skills", "lph-doctor", "SKILL.md")] },
+    { name: "lph new", paths: [rootAdapterPath("skills", "lph-new", "SKILL.md")] },
     { name: "ui verification", paths: [rootAdapterPath("skills", "ui-verification", "SKILL.md")] },
     { name: "wiki ingest", paths: [rootAdapterPath("skills", "wiki-ingest", "SKILL.md")] },
     { name: "knowledge distill", paths: [rootAdapterPath("skills", "knowledge-distill", "SKILL.md")] },

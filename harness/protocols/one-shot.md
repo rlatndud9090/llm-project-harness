@@ -101,8 +101,9 @@ PRD/ADR을 개정해야 하면(`feature-develop.md` Phase 0.6): 포괄 위임 �
 
 `$make-pr` 정본을 따른다. 최종 확정을 **자동 부여**한다: 포괄 위임 quote + `--transport
 one-shot --final`(+ ADR 있으면 `--adr`)로 `approved`/`accepted`로 전환한 뒤,
-`harness:gate`를 신선하게 판정하고 `commit-protocol`로 확정 커밋을 만들고 push·PR을
-생성한다. bugfix/chore는 승인 플립을 건너뛰고 곧바로 게이트·커밋·PR로 간다.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 신선하게 판정하고 `commit-protocol`로 확정 커밋을 만들고 push·PR을
+생성한다. push 전 base 동기화도 `$make-pr` Phase 3.5 그대로다(`merge --no-commit` → gate → commit,
+`commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」). bugfix/chore는 승인 플립을 건너뛰고 곧바로 게이트·커밋·PR로 간다.
 
 지식 마커(`docs/knowledge/index.md`의 `lph-knowledge: 1`)가 있으면 `$make-pr` Phase 1.5도
 그대로 따르되 `--via one-shot`으로 기록한다(`knowledge.mjs record --unit <u> --auto --via

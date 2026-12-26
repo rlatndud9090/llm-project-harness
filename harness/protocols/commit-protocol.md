@@ -16,8 +16,8 @@ diff 라벨이 아니라 raw PRD/ADR/notes와 연결되는 결정 기록이다.
 
 1. `git status --short --branch`로 현재 브랜치와 변경 파일을 확인한다.
 2. 관련 raw unit이 있는지 확인한다.
-3. 필요한 경우 `npm run harness:ingest -- docs/raw/<type>/<slug>`를 실행한다.
-4. `npm run harness:gate`를 실행하고 출력까지 읽는다.
+3. 필요한 경우 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/wiki-ingest.mjs" docs/raw/<type>/<slug>`를 실행한다.
+4. `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 실행하고 출력까지 읽는다(로컬 gate 증거는 아래 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」).
 5. 관련 파일만 명시적으로 stage한다.
 6. `git diff --cached --check`를 실행한다.
 7. `git diff --cached`로 민감 정보, unrelated file, 범위 초과 변경을 확인한다.
@@ -32,7 +32,7 @@ diff 라벨이 아니라 raw PRD/ADR/notes와 연결되는 결정 기록이다.
 [ADR](docs/raw/<type>/<slug>/adr.md)
 ```
 
-소비 프로젝트에서 `npm run harness:hooks`로 훅을 설치하면 `commit-msg` 훅이 이
+소비 프로젝트에서 `/lph-init`으로 훅을 설치하면 `commit-msg` 훅이 이
 `관련 문서:` 블록과 링크의 존재를 기계강제한다. 어떤 문서를 링크할지는 모델
 재량이고, 블록·링크의 존재만 강제한다. harness provider 저장소 자신은 제외한다.
 
@@ -85,15 +85,15 @@ diff 라벨이 아니라 raw PRD/ADR/notes와 연결되는 결정 기록이다.
 
 ## 품질 게이트
 
-기본 게이트는 아래 명령 하나다.
+기본 게이트는 아래 명령 하나다(소비 레포엔 `npm run harness:gate` 스크립트가 없다 — 플러그인 엔진을 직접 부른다).
 
 ```sh
-npm run harness:gate
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"
 ```
 
 이 명령은 다음 단계를 순서대로 실행한다.
 
-1. `npm run harness:check`
+1. `harness:check`(하네스 정합성 검사)
 2. `npm run lint`
 3. `npm run build`
 4. `npm run test:run`
@@ -103,6 +103,39 @@ gate는 성공한 스텝의 출력을 `<step> ok` 요약으로 줄이고(테스�
 
 실패한 단계가 있으면 커밋하지 않는다. 실패 원인을 읽고 수정한 뒤 처음부터 다시
 게이트를 실행한다.
+
+## 로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화
+
+CI 기본 정책(local-first)은 로컬 gate 증거가 맞으면 `harness:check`만 돌리고, 없으면 full gate를 돈다.
+재리뷰 push마다 CI가 full로 다시 도는 낭비를 줄이려는 장치다.
+
+- **증거가 붙는 조건**: gate를 커밋할 트리 그대로(무관 파일·산출물 없이) 통과시킨 뒤 다른 편집 없이
+  커밋한다. 그러면 `commit-msg` 훅이 `Harness-Gate: <tree>` trailer를 자동으로 붙인다.
+- **trailer를 손으로 쓰지 않는다.** CI는 trailer를 그대로 믿는다 — 손으로 쓰면 검증 위조다.
+- 무관 파일을 커밋에서 빼면 커밋 트리가 gate 통과 트리와 달라 trailer가 안 붙는다. 그러면 CI가 full로
+  돈다 — 실패가 아니라 안전한 쪽이다.
+- gate가 `[harness:gate] evidence skipped: <사유>`를 내면 사유를 해소하고 다시 돌린다: gate 도중 트리가
+  바뀌었으면(바뀐 경로가 나열된다) 진행 중이던 편집이면 끝낸 뒤 다시 돌리고, gate가 매번 다시 만드는 산출물
+  (coverage·tsbuildinfo 등)이면 지우지 말고 `.gitignore`에 넣는다(지우면 다음 gate가 또 만들어 같은 skip이
+  반복된다). `not configured` 스텝이 있으면 그
+  스크립트를 실제로 구성한다. 해소 못 하면 그대로 커밋해도 된다(CI가 full로 돈다).
+- **push 직전 base 동기화**: CI는 브랜치가 최신 PR base를 포함할 때만 증거를 믿는다(아니면 full).
+
+  각 명령을 **따로 실행하고 종료코드를 확인한 뒤** 다음으로 간다(한 블록으로 이어 붙여 돌리지 않는다 — merge
+  충돌이나 gate 실패 뒤에도 commit·push까지 흘러가 버린다).
+
+  1. `git status --porcelain`이 비어 있는지 확인한다(아니면 남은 변경부터 커밋).
+  2. `git fetch <remote> <base>`
+  3. `git merge-base --is-ancestor <remote>/<base> HEAD` — 성공(0)이면 이미 최신이니 6으로 간다.
+  4. `git merge --no-commit --no-ff <remote>/<base>` — 충돌이 나면 해결하고 stage한다. 해결하지 못하면
+     `git merge --abort` 후 멈추고 보고한다.
+  5. `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"` — 실패하면 커밋하지 않는다. merge 상태 그대로
+     고치고 다시 돌린다. 통과하면 `git commit --no-edit`(commit-msg 훅이 merge 커밋에 trailer를 붙인다).
+     merge가 lockfile을 바꿨으면 gate 전에 의존성을 다시 설치한다(이 경우 CI는 어차피 full이다).
+  6. `git push`
+
+  merge를 먼저 커밋하고 gate를 돌리면 그 merge 커밋엔 trailer가 없다 — gate를 통과시킨 뒤 커밋한다.
+- **full을 강제하려면** PR에 `ci:full` 라벨을 달고 새로 push한다(라벨 후 Re-run은 옛 payload라 무효).
 
 ## 스테이징 규칙
 
@@ -215,7 +248,7 @@ version·`.claude/settings.json`·`.github/workflows/harness.yml`, 위키 규칙
 1. 실패 로그를 읽는다.
 2. 원인을 수정한다.
 3. 수정된 파일만 다시 stage한다.
-4. `npm run harness:gate`를 다시 실행한다.
+4. `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 다시 실행한다.
 5. HEREDOC으로 새 커밋을 만든다.
 
 `--amend`는 사용자가 명시적으로 요청하거나 아직 push하지 않은 방금 전 커밋을
@@ -225,7 +258,8 @@ version·`.claude/settings.json`·`.github/workflows/harness.yml`, 위키 규칙
 
 - [ ] 관련 raw unit이 있는가?
 - [ ] `관련 문서:` 블록에 PRD/ADR 또는 허용된 Notes 링크가 있는가?
-- [ ] `npm run harness:gate` fresh output을 확인했는가?
+- [ ] `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"` fresh output을 확인했는가?
+- [ ] `Harness-Gate:` trailer를 손으로 쓰지 않았는가?
 - [ ] `git add -A`, `git add .`, `git add *`를 사용하지 않았는가?
 - [ ] staged diff에 의도한 파일만 있는가?
 - [ ] `git diff --cached --check`가 통과했는가?
@@ -242,4 +276,4 @@ version·`.claude/settings.json`·`.github/workflows/harness.yml`, 위키 규칙
 - **좋음:** 본문에는 PRD/ADR 링크를, trailer에는 `Related:` raw path를 둔다.
 
 - **나쁨:** 검증하지 않았는데 `Tested: all`이라고 쓴다.
-- **좋음:** `Tested: npm run harness:gate`, `Not-tested: browser smoke not needed for docs-only change`처럼 정직하게 쓴다.
+- **좋음:** `Tested: gate.mjs (check+lint+build+test:run)`, `Not-tested: browser smoke not needed for docs-only change`처럼 정직하게 쓴다.

@@ -180,6 +180,8 @@ helper stdout의 `result` 필드로 분기:
    - 초기 PR 자동리뷰에서 Codex bot의 PR 본문 `+1` 리액션
 3. CI가 모두 성공(`SUCCESS`)이거나, configured check가 전혀 없어 `NONE`
 
+하네스 CI(local-first)는 push 커밋에 로컬 gate 증거(`Harness-Gate` trailer)가 맞으면 `harness:check`만 돌아 금방 끝나고, 증거가 없으면 full gate를 돈다(`commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」).
+
 위 3개를 helper의 `no_issues` verdict가 캡슐화한다. 에이전트가 임의로 3을 생략하고 `done` 하지 않는다.
 
 > **thread resolved는 완료조건이 아니다(§0).** 스레드 resolve는 Codex 신호가 아니라 에이전트 행동이므로 done을 막지 않는다. resolve는 하고 싶으면 선택적으로 하되(정리 목적), 안 해도 무이슈 판정이 서면 `done`이다.

@@ -128,7 +128,7 @@ domain-engineer/ui-engineer/test-engineer → integrator` role 체인으로 펼�
 사용자에게 묻거나 커밋하지 않는다. 전제조건 확인,
 계획 합의, 사용자 제품 판단, 커밋 검토·실행 같은 인간 게이트는 오케스트레이터(상호작용
 레인)가 맡고, 자율 구간은 결과만 돌려준다. 오케스트레이터는 그 결과로
-`npm run harness:gate`를 판정한 뒤에만 커밋 단계로 넘어간다.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 판정한 뒤에만 커밋 단계로 넘어간다.
 
 자율 실행을 어떤 수단으로 병렬화할지는 도구별 어댑터가 정의한다. 수단과 무관하게 위
 분리 원칙(자율 구간 안에서 인간 게이트·커밋 금지)은 동일하게 적용된다.
@@ -266,11 +266,11 @@ self-review 품질을 Codex 수준으로 끌어올리는 것이 목적이다.
 담당: `integrator`
 
 ```sh
-npm run harness:ingest -- docs/raw/feature/<slug>
-npm run harness:gate
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/wiki-ingest.mjs" docs/raw/feature/<slug>
+node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"
 ```
 
-이 `harness:ingest`는 wiki lineage의 **둘째 touch**다(멱등 — `$prd-helper`의 첫 링크를
+이 `wiki-ingest`는 wiki lineage의 **둘째 touch**다(멱등 — `$prd-helper`의 첫 링크를
 중복 없이 재확인). 구현·결정이 확정된 지금 계보를 **큐레이션**한다: 이 결정이 같은 area의
 이전 결정을 대체하면 이전 줄에 `_(superseded by …)_`, 이 줄에 `_(현재)_`를 단다
 (`wiki-ingest.md` "실행 시점", `adr-helper.md` 참고).

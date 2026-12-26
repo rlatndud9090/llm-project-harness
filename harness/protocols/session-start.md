@@ -17,6 +17,9 @@
 1. `AGENTS.md`를 읽는다.
 2. `docs/wiki/index.md`를 읽는다.
 3. `harness/README.md`를 읽는다(플러그인 제공, 세션 안에서는 `${CLAUDE_PLUGIN_ROOT}/harness/README.md`).
+   프로토콜·역할 문서의 `npm run harness:<이름>` 표기는 약칭이다. 소비 레포에는 그 npm 스크립트가 없으므로
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/<엔진>.mjs"`로 실행한다(check→`artifact-check.mjs`, gate→`gate.mjs`,
+   ingest→`wiki-ingest.mjs`, approve→`approve.mjs`, kickoff→`kickoff.mjs`, knowledge→`knowledge.mjs`; `--` 뒤 인자는 그대로).
 4. 현재 브랜치를 확인한다.
    ```sh
    git rev-parse --abbrev-ref HEAD

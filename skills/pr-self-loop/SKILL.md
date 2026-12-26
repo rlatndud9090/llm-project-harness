@@ -89,7 +89,7 @@ Codex 자동 리뷰를 **격리된 리뷰어 에이전트의 자체 리뷰**로 
 - **BLOCKER**: accept/reject 판정 → 수정(버그는 **먼저 실패 테스트로 결함 입증 후** 고침; **개별
   케이스가 아니라 결함 클래스를 닫는다** — blocklist류·열거형 결함은 지적 지점 하나가 아니라 그
   클래스의 입력 공간 전체를 allowlist·산출물 기준 완전성으로 닫고 봉인 테스트는 경계·조합까지
-  덮는다. 근거: `guides/code-review-guideline.md` §0 렌즈 3·"후속 트래킹" 안티-땜빵) → 지식 환류(아래) → `gate` green →
+  덮는다. 근거: `guides/code-review-guideline.md` §0 렌즈 3·"후속 트래킹" 안티-땜빵) → 지식 환류(아래) → `gate`(하네스면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`, 아니면 저장소 test/build) green →
   head 브랜치에 커밋. 여러 개면 한 커밋으로 묶어도 됨.
 - **지식 환류**(마커가 있을 때만, 수정 직후·`gate`·커밋 전에): 유효 BLOCKER가 이 저장소 고유의 비자명한 함정을 드러냈으면 `knowledge-distill --feedback`으로 등록한다(정본 `harness/protocols/knowledge.md` 「등록 시점」 2) — `docs/knowledge`·`state.md` 변경이 같은 커밋에 들어가게 한다. 새 ID는 푸시 뒤 PR 본문 `## 지식 등록`에 `gh pr edit`로 추가. 범용 결함은 G로 복제하지 않고 `→guideline`(code-review-guideline 코퍼스 입력)으로 남긴다.
 - **COSMETIC**: **이번엔 고치지 않는다.** `seen` 집합에 누적만(중복 방지). 루프를 늘리지 않는다.
@@ -106,7 +106,9 @@ Codex 자동 리뷰를 **격리된 리뷰어 에이전트의 자체 리뷰**로 
 - 배치 후 `gate` 재확인 green.
 
 ### 5. push·보고
+- push 전 base 동기화(최신 base 미포함이면 `merge --no-commit` → gate → commit)와 gate 증거 trailer를 확인한다 — `${CLAUDE_PLUGIN_ROOT}/harness/protocols/commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」.
 - head 브랜치 push(fast-forward·force 금지). 원격 없으면 로컬 커밋만 보고.
+- 하네스 CI(local-first)는 증거가 맞으면 `harness:check`만 돌아 금방 끝나고, 증거가 없으면 full gate를 돈다.
 - §출력 계약대로 보고.
 
 ---

@@ -13,6 +13,10 @@ import {
   readText,
   repoPath,
 } from "./lib.mjs";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { auditWorkflows, formatFindings } from "./ci-audit.mjs";
 import { knowledgeStatus } from "./knowledge-lib.mjs";
 
 const pluginVersion = readPluginVersion();
@@ -51,6 +55,72 @@ function emit(status, lines) {
   // settings.local.json for self-editing and must not be nagged.
   for (const line of bgIsolationWarning()) console.log(line);
   for (const line of knowledgeLines()) console.log(line);
+  for (const line of hookLines()) console.log(line);
+  for (const line of ciLines()) console.log(line);
+}
+
+// 훅 점검(버전 무관·진단만). local-first CI의 절감은 commit-msg 훅이 붙이는 Harness-Gate trailer에
+// 달려 있다 — 훅이 없거나, 옛 버전이라 증거 단계가 없거나, 구운 엔진 경로가 정리됐으면 CI가 매번
+// full로 돈다(안전하지만 분 절감이 없다). 줄은 `- 훅:` 접두.
+function hookLines() {
+  let hooksDir;
+  let commonDir;
+  try {
+    const opts = { cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] };
+    hooksDir = path.resolve(process.cwd(), execFileSync("git", ["rev-parse", "--git-path", "hooks"], opts).trim());
+    commonDir = path.resolve(process.cwd(), execFileSync("git", ["rev-parse", "--git-common-dir"], opts).trim());
+  } catch {
+    return [];
+  }
+  const relToCommon = path.relative(commonDir, hooksDir);
+  const outside = relToCommon.startsWith("..") || path.isAbsolute(relToCommon);
+  // 실제로 증거를 붙이는지는 훅 본문으로 판단한다 — 위치(core.hooksPath 밖)나 marker 유무만 보면, 안내대로 훅
+  // 매니저에 줄을 이어 붙인 저장소에도 오탐을 낸다. husky v9(.husky/_)는 사용자가 .husky/commit-msg를 편집한다.
+  const candidates = [path.join(hooksDir, "commit-msg")];
+  if (path.basename(hooksDir) === "_" && path.basename(path.dirname(hooksDir)) === ".husky") {
+    candidates.push(path.join(path.dirname(hooksDir), "commit-msg"));
+  }
+  const bodies = candidates.filter((file) => fs.existsSync(file)).map((file) => ({ file, body: readText(file) }));
+  const withEvidence = bodies.find(({ body }) => body.includes("gate-evidence.mjs"));
+  if (withEvidence) {
+    const engine =
+      withEvidence.body.match(/^\s*LPH_ENGINE="([^"]+)"/m)?.[1] ??
+      withEvidence.body.match(/node "([^"]+)[\\/]gate-evidence\.mjs"/)?.[1] ??
+      null;
+    if (engine && !engine.includes("$") && !fs.existsSync(engine)) {
+      return [`- 훅: 훅에 구운 엔진 경로가 사라졌습니다(${engine}) — 플러그인 갱신으로 옛 버전이 정리됐습니다. /lph-init을 다시 실행해 훅을 다시 구우세요.`];
+    }
+    return [];
+  }
+  if (outside) {
+    return [
+      `- 훅: core.hooksPath가 git 디렉터리 밖(${hooksDir})이고 commit-msg에 증거 단계(gate-evidence.mjs)가 없습니다 — CI가 로컬 gate 증거를 못 받아 매번 full로 돕니다. /lph-init 출력의 안내 블록을 훅 매니저의 commit-msg에 이어 붙이세요.`,
+    ];
+  }
+  if (bodies.length === 0) {
+    return ["- 훅: commit-msg 훅이 없습니다 — 로컬 gate 증거(Harness-Gate trailer)가 커밋에 안 붙어 CI가 매번 full로 돕니다. /lph-init을 다시 실행하세요(--no-git-hooks로 뺐다면 의도된 상태)."];
+  }
+  if (bodies.some(({ body }) => body.includes("llm-project-harness commit-msg"))) {
+    return ["- 훅: commit-msg 훅이 옛 버전이라 로컬 gate 증거를 붙이지 않습니다 — /lph-init을 다시 실행하면 CI local-first 절감이 켜집니다."];
+  }
+  return ["- 훅: commit-msg 훅이 하네스 것이 아니고 증거 단계(gate-evidence.mjs trailer)도 없습니다 — /lph-init 출력의 줄을 이어 붙이지 않으면 CI가 매번 full로 돕니다."];
+}
+
+// CI 분 낭비 감사(ci-audit.mjs). high/medium만 짧게 보여 주고, 전체는 CLI로 안내한다.
+const CI_AUDIT_CLI = `node "${harnessPath("scripts", "harness", "ci-audit.mjs")}"`;
+function ciLines() {
+  let findings;
+  try {
+    findings = auditWorkflows(process.cwd()).findings;
+  } catch {
+    return [];
+  }
+  const important = findings.filter((f) => f.severity !== "info");
+  if (important.length === 0) return [];
+  return [
+    `- CI: GitHub Actions 분 낭비 형태 ${important.length}건(전체: ${CI_AUDIT_CLI})`,
+    ...formatFindings(important, { prefix: "  · " }).slice(0, 8),
+  ];
 }
 
 // 지식 계층(docs/knowledge) 점검. bgIsolation과 마찬가지로 모든 소비자 경로·버전 무관으로

@@ -1301,9 +1301,14 @@ describe("lph-init (plugin bootstrap)", () => {
       const commitMsg = path.join(projectRoot, ".git", "hooks", "commit-msg");
       expect(fs.existsSync(preCommit)).toBe(true);
       expect(fs.existsSync(commitMsg)).toBe(true);
-      // the hook body must carry the resolved plugin path, not an unresolved token
-      expect(read(preCommit)).toContain(path.join(repoRoot, "scripts", "harness", "artifact-check.mjs"));
-      expect(read(commitMsg)).toContain("verify-commit-msg.mjs");
+      // the hook body must carry the resolved plugin engine dir (baked once as LPH_ENGINE),
+      // not an unresolved token
+      const engineDir = path.join(repoRoot, "scripts", "harness");
+      expect(read(preCommit)).toContain(`LPH_ENGINE="${engineDir}"`);
+      expect(read(preCommit)).toContain('node "$LPH_ENGINE/artifact-check.mjs" || exit 1');
+      expect(read(commitMsg)).toContain(`LPH_ENGINE="${engineDir}"`);
+      expect(read(commitMsg)).toContain('node "$LPH_ENGINE/verify-commit-msg.mjs" "$1" || exit 1');
+      expect(read(commitMsg)).toContain('node "$LPH_ENGINE/gate-evidence.mjs" trailer "$1"');
       expect(read(preCommit)).not.toContain("CLAUDE_PLUGIN_ROOT");
     });
   });
@@ -3391,7 +3396,7 @@ function gitSha(projectRoot, ref) {
 
 // Runs the ci-scope engine like action.yml does (env-driven) and returns the
 // `mode` it writes to GITHUB_OUTPUT.
-function runCiScope(projectRoot, { event, base, head }) {
+function runCiScope(projectRoot, { event, base, head, labels = [], policy = "local-first" }) {
   const outFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-out-")), "gh-output");
   fs.writeFileSync(outFile, "");
   execFileSync(process.execPath, [path.join(repoRoot, "scripts", "harness", "ci-scope.mjs")], {
@@ -3402,6 +3407,8 @@ function runCiScope(projectRoot, { event, base, head }) {
       HARNESS_EVENT_NAME: event,
       HARNESS_PR_BASE_SHA: base || "",
       HARNESS_PR_HEAD_SHA: head || "",
+      HARNESS_CI_POLICY: policy,
+      HARNESS_PR_LABELS: JSON.stringify(labels),
       GITHUB_OUTPUT: outFile,
     },
   });

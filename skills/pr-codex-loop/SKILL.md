@@ -129,9 +129,9 @@ gh pr view <N> --repo <OWNER>/<REPO> \
 2. **지식 조회**(`docs/knowledge/index.md`에 `lph-knowledge: 1`이 있을 때만): 반영 직전에 지적 대상 파일로 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --paths <대상 파일…>`을 실행해 이미 등록된 gotcha·불변식과 지적이 충돌하는지 확인한다(불변식에 반하는 지적은 decision-conflict처럼 사용자에게 돌린다). 전체 카탈로그 로드 금지.
 3. **코멘트별 수정** — **개별 케이스가 아니라 결함 클래스를 닫는다(안티-땜빵).** 지적이 blocklist류·"이 값도 막으세요"형이거나 같은 표면에서 반복되면, 지적된 값 하나만 고쳐 push하지 말고 그 지적이 드러낸 **결함 클래스의 입력 공간 전체**를 닫는다(위험 문자 추가가 아니라 관문을 allowlist로 뒤집기, 케이스 하나가 아니라 최종 산출물 기준 완전성 검증). 그러지 않으면 8단계 watch가 재리뷰를 돌릴 때 논리적 동치 케이스로 3·4·N연속 재발해 watch 사이클과 재리뷰 토큰이 그 땜빵 루프에 녹는다(판정 렌즈: `guides/code-review-guideline.md` §0 코어 렌즈 3의 allowlist·산출물 기준 완전성, "후속 트래킹" 안티-땜빵). valid-bug는 4단계 실패 테스트가 통과하는지 확인(test-first)하고, 봉인 테스트는 지적된 그 입력만이 아니라 같은 클래스의 경계·조합 케이스까지 덮는다.
 4. **지식 환류**(마커가 있을 때만, 승인 게이트 아님): 유효 지적이 **이 저장소 고유의 비자명한 함정**을 드러냈으면 `knowledge-distill --feedback`으로 등록한다(정본 `harness/protocols/knowledge.md` 「등록 시점」 2). **검증·커밋 전에 수행해** `docs/knowledge`·`state.md` 변경이 같은 커밋에 들어가게 한다. 범용 지적은 G로 복제하지 않고 `→guideline`으로 남긴다. 새 ID는 푸시 뒤 PR 본문 `## 지식 등록`에 `gh pr edit`로 추가한다.
-5. **검증:** 가장 작은 증명 가능한 검증부터 → 저장소 실제 진입점으로 확장(`package.json`의 test/lint/typecheck/build, `pyproject.toml`/pytest, Makefile, 저장소 `AGENTS.md`/README). 하네스면 `npm run harness:gate`를 green으로. **토큰 효율(O4): 검증 명령은 로그를 파일로 캡처하고 요약만 읽되, 종료코드를 1차 게이트로 삼는다** — 예: `npm run harness:gate > "$TMP/gate.log" 2>&1; rc=$?` 후 `grep -niE 'fail|failed|✗|✘|error|assert|traceback' "$TMP/gate.log"` + `tail -n 20 "$TMP/gate.log"`, 그리고 `[ $rc -ne 0 ] && echo "FAILED(rc=$rc)"`. **최종 pass/fail은 `rc`로 판정**(grep은 보조 요약) — 문구 없이 종료코드만 실패인 케이스를 놓치지 않는다. 로그 전문을 컨텍스트로 끌어오지 않는다. 오래 걸리는 검증은 `run_in_background`.
+5. **검증:** 가장 작은 증명 가능한 검증부터 → 저장소 실제 진입점으로 확장(`package.json`의 test/lint/typecheck/build, `pyproject.toml`/pytest, Makefile, 저장소 `AGENTS.md`/README). 하네스면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`를 green으로. **토큰 효율(O4): 검증 명령은 로그를 파일로 캡처하고 요약만 읽되, 종료코드를 1차 게이트로 삼는다** — 예: `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs" > "$TMP/gate.log" 2>&1; rc=$?` 후 `grep -niE 'fail|failed|✗|✘|error|assert|traceback' "$TMP/gate.log"` + `tail -n 20 "$TMP/gate.log"`, 그리고 `[ $rc -ne 0 ] && echo "FAILED(rc=$rc)"`. **최종 pass/fail은 `rc`로 판정**(grep은 보조 요약) — 문구 없이 종료코드만 실패인 케이스를 놓치지 않는다. 로그 전문을 컨텍스트로 끌어오지 않는다. 오래 걸리는 검증은 `run_in_background`.
 6. **커밋:** 저장소 커밋 컨벤션 준수. 트레일러(예: `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`)를 끝에.
-7. **푸시:** push 직전 `git rev-parse --abbrev-ref HEAD` == `headRefName` 검증 후 `git push`. **non-fast-forward면 푸시 중단** → 원인 보고 후 사용자 확인. **force 계열 전면 금지.**
+7. **푸시:** 하네스면 push 전에 base 동기화(최신 base 미포함이면 `merge --no-commit` → gate → commit)와 gate 증거 trailer를 확인한다 — `${CLAUDE_PLUGIN_ROOT}/harness/protocols/commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」. push 직전 `git rev-parse --abbrev-ref HEAD` == `headRefName` 검증 후 `git push`. **non-fast-forward면 푸시 중단** → 원인 보고 후 사용자 확인. **force 계열 전면 금지.**
 
 ### 7. 답글 + 리뷰 트리거
 
@@ -172,7 +172,7 @@ python3 "$PR_REVIEW_WATCH" watch \
 
 watch 종료 시 stdout JSON `result` 분기:
 - **`new_activity`** → 즉시 **2단계로 복귀**(state의 새 코멘트/리뷰 읽기 → 4~7 반복).
-- **`no_issues`** → helper가 CI(SUCCESS/NONE)·has_actual_response·명시적 무이슈까지 검증한 상태 → **`done`, 9단계 보고.** (thread resolved 여부는 완료와 무관.)
+- **`no_issues`** → helper가 CI(SUCCESS/NONE)·has_actual_response·명시적 무이슈까지 검증한 상태 → **`done`, 9단계 보고.** (thread resolved 여부는 완료와 무관.) 하네스 CI(local-first)는 push 커밋의 gate 증거가 맞으면 `harness:check`만 돌아 금방 끝나고, 증거가 없으면 full gate를 돈다.
 - **`timeout`** → **종료 금지.** 같은 트리거로 watch를 **다시 백그라운드 실행**(cycle 재개). 사용자 중단/blocker/컨텍스트 한계가 아니면 계속.
 - 프로세스가 죽었으면: 생존 확인 후 같은 트리거로 재개(중복 watch 금지).
 

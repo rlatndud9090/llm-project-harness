@@ -3,8 +3,8 @@
 This repository builds and maintains a reusable harness distributed as a
 **Claude Code plugin**. It is installed once with
 `/plugin marketplace add rlatndud9090/llm-project-harness` and adopted per
-product repository by running `/lph-init`, which drops a `.harness.json`
-flag and wires the plugin's enablement. The engine and all
+product repository by running `/lph-init` (or `/lph-new` for an empty folder),
+which drops a `.harness.json` flag and wires the plugin's enablement. The engine and all
 skills/commands/agents live inside the plugin; a consumer repository never
 copies them.
 
@@ -63,7 +63,7 @@ harness/
   templates/raw/      Starter templates for consumer docs/raw units
   templates/design/   Fixed page shell that design-pick assembles with the agent-written content file
 
-scripts/harness/      init, kickoff, wiki-ingest, artifact-check, knowledge, gate, design-pick, install-hooks
+scripts/harness/      new-repo, init, kickoff, wiki-ingest, artifact-check, knowledge, gate, gate-evidence, ci-scope, ci-audit, design-pick, install-hooks
 ```
 
 The `docs/` namespace is reserved for consuming projects. This harness
@@ -85,7 +85,8 @@ A consuming project should look like this:
 app-project/
   .harness.json                   Root flag (adoption marker + plugin version)
   .claude/settings.json           Plugin enablement (marketplace + enabledPlugins) + session model defaults
-  .github/workflows/harness.yml   CI gate (calls the shared composite action)
+  .github/workflows/harness.yml   CI gate (shared composite action; PR-only, local-first: full gate unless
+                                  a commit-msg Harness-Gate trailer proves a local gate pass on the head tree)
   docs/raw/                       Project-owned raw PRD/ADR/notes
   docs/wiki/                      Project-owned thin wiki index
   docs/knowledge/                 Project-owned gotchas/invariants (opt-in marker)

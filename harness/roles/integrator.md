@@ -19,7 +19,7 @@
     - raw unit이 branch와 일치하거나 main 작업이면 명시적 type/slug가 있다.
     - approved PRD와 accepted ADR에는 `approval:` 승인 근거가 있다.
     - wiki ingest가 완료되어 있다.
-    - `npm run harness:gate`가 fresh output으로 통과한다.
+    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`가 fresh output으로 통과한다.
     - staged diff에 의도한 파일만 있다.
     - commit message가 Lore protocol을 따른다.
     - commit body에 `관련 문서:` 블록과 PRD/ADR 또는 허용된 Notes 링크가 있다.
@@ -40,7 +40,7 @@
     1. `git status --short --branch`
     2. raw unit의 PRD/ADR/notes와 wiki link 및 approval frontmatter 필요 여부 확인
     3. 필요 시 `npm run harness:ingest -- docs/raw/<type>/<slug>`
-    4. `npm run harness:gate`
+    4. `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/gate.mjs"`
     5. `git diff --stat`, `git diff`
     6. 관련 파일만 명시적 `git add`
     7. `git diff --cached --check`
