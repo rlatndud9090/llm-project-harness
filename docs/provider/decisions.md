@@ -519,3 +519,4 @@
 
 - 레이더 후보 9건(전부 보류)과 탈락 T6: [radar-triage](research/2026-11-27-radar-triage.md)
 - 실세션 병목 분석의 채택안 7건(v2.12.0)과 탈락 P3 및 잘라낸 하위 항목: [session-bottleneck](research/2026-12-16-session-bottleneck.md)
+- 병렬 kickoff 설계(보류)와 기각한 상태 머신·파동 엔진·kickoff 내 claim 락·커밋 백로그·이슈 백로그 기본화: [parallel-kickoff](research/2026-12-28-parallel-kickoff.md)
