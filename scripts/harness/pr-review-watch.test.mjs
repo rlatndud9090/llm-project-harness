@@ -186,10 +186,31 @@ describe("pr_review_watch.py — Codex status-summary comment", () => {
     expect(second.codex_review_status).toMatchObject({ status: "completed", has_any_findings: false, updated_at: "2026-12-28T00:11:31Z" });
   });
 
-  it("a completed status comment alone is never a no-issues verdict", () => {
+  it("a status comment saying completed + no findings for the current head is an OR no-issues verdict", () => {
     const [only] = py({ op: "polls", trigger_ts: TRIGGER_TS, polls: [[summary("completed", "2026-12-28T00:11:31Z")]] });
-    expect(only.codex_terminal_state).toBe("waiting");
-    expect(only.has_seen_no_issues).toBe(false);
+    expect(only.codex_terminal_state).toBe("terminal-no-issues");
+    expect(only.has_seen_no_issues).toBe(true);
+    expect(only.has_actual_response).toBe(true);
+    expect(only.codex_issue_comments).toEqual([]); // still never activity
+  });
+
+  it("status JSON is a verdict only when strictly completed, findings literally false, and for this head", () => {
+    const H = "226a9832558d81cf55572c47da3c77bb885bddb6";
+    const withState = (code_review) => ({
+      id: 8133956163, user: BOT, created_at: "2026-12-28T00:09:41Z", updated_at: "2026-12-28T00:11:31Z",
+      body: `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review })} -->`,
+    });
+    const verdictOf = (code_review, head = H) =>
+      py({ op: "polls", trigger_ts: TRIGGER_TS, head, polls: [[withState(code_review)]] })[0].has_seen_no_issues;
+    expect(verdictOf({ status: "completed", commit_sha: H, has_any_findings: false })).toBe(true);
+    expect(verdictOf({ status: "completed", commit_sha: H.slice(0, 10), has_any_findings: false })).toBe(true);
+    expect(verdictOf({ status: "completed", commit_sha: H, has_any_findings: true })).toBe(false);
+    expect(verdictOf({ status: "completed", commit_sha: H, has_any_findings: null })).toBe(false);
+    expect(verdictOf({ status: "running", commit_sha: H, has_any_findings: false })).toBe(false);
+    expect(verdictOf({ status: "failed", commit_sha: H, has_any_findings: false })).toBe(false);
+    expect(verdictOf({ status: "completed", commit_sha: "bbbb9832558d81cf55572c47da3c77bb885bddb6", has_any_findings: false })).toBe(false);
+    expect(verdictOf({ status: "completed", commit_sha: null, has_any_findings: false })).toBe(false);
+    expect(verdictOf({ status: "completed", commit_sha: "226a98", has_any_findings: false })).toBe(false);
   });
 
   it("watch no longer wakes on the status comment: PR #5 sequence ends in no_issues, not new_activity", () => {

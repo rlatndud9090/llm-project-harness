@@ -26,6 +26,22 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-28 v2.19.2 codex-status-json-or-verdict
+
+**배경.** v2.19.1은 Codex 상태 요약 코멘트를 활동에서 빼고 판정에도 쓰지 않았다. 그런데 그 JSON에는 리뷰한 커밋과
+완료 여부·지적 여부가 기계 판독으로 들어 있어, 커밋을 특정하지 못하는 👍나 영어 문구 매칭보다 정확하다(사용자 제안).
+토큰 이득은 없다(폴링은 백그라운드 `gh` 호출). 결정 기록은 `docs/provider/decisions.md` D-55 개정.
+
+**변경.**
+- **watch helper.** 트리거 이후 수정된 상태 요약 코멘트의 JSON이 현재 head(`commit_sha`)에 대해 `status == "completed"` +
+  `has_any_findings: false`(리터럴 false)면 receipt·`+1`과 나란히(OR) 무이슈·실제 응답으로 센다. 활동으로는 세지 않는다.
+  receipt·`+1` 경로는 그대로다(형식이 문서화되지 않은 내부 형식이라). 실패·취소 상태 값은 관측된 적이 없어 즉시 재트리거에 쓰지 않는다.
+- **스킬 문서.** `pr-codex-loop` 진입 분기 2번과 `pr-codex-once`의 clean 정의가 "현재 head 대상 무이슈 판정(receipt 또는 상태 JSON)"을
+  쓴다. protocol §0·§3.3·§4 정합.
+- **테스트.** 상태 JSON 판정의 엄격 조건(정확히 `completed`, findings 리터럴 false, 현재 head, 7자 미만 SHA 거부)을 덮는다.
+
+**소비자 조치: 없음.**
+
 ## 2026-12-28 v2.19.1 codex-status-comment-not-activity
 
 **배경.** Codex가 `@codex review` 트리거를 받으면 몇 초 안에(실측 +14초) "Codex Review Summary" 상태 요약 코멘트를 새로 달고,

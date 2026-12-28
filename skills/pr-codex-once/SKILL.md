@@ -31,7 +31,7 @@ PR에 달린 **Codex 자동 리뷰**를 가져와 프로젝트 정보 + 현재 �
 1. **GitHub 작업은 `gh` CLI 우선.** 모든 조회/쓰기는 **`gh ...`** 로 한다. 조회는 `--jq`로 Codex 봇만 서버사이드 필터 + 필요한 필드만 투영해 토큰을 아낀다. **`gh`가 없거나 인증 불가하면** `mcp__github__*` MCP로 폴백한다(deferred면 `ToolSearch` 선행). gh·MCP 둘 다 없으면 답글·푸시 불가 — 절차 0대로 사용자에게 보고한다. **write(답글/커밋 코멘트) 직전 계정·호스트 가드**: `gh api user -q .login`으로 인증 계정과 `git remote get-url origin`으로 repo 호스트를 확인해 의도한 계정·호스트와 다르거나 불명확하면 중단한다(계정 오발송 방지). 특정 계정을 고정하지 않는다.
 2. **Codex 리뷰 포맷 / clean 신호:**
    - 리뷰할 게 **있으면** → PR에 **코멘트**(인라인 리뷰 코멘트 / 리뷰 본문 / 대화 코멘트)로 달린다.
-   - 리뷰할 게 **하나도 없으면** → PR 본문에 **👍(`:+1:`) 리액션**이나 receipt 코멘트(아래 2절)로 보인다. **clean은 "Codex 리뷰·인라인·처리할 대화 코멘트가 0건 + 현재 head 대상 receipt가 있음 + 현재 head 리뷰가 진행 중이 아님"일 때다**(2절 판정 순서). 리뷰 조회가 빈 배열인 것은 동기화 지연이 아니라 검토 완료 + 무지적일 수 있지만, 그것이 **현재 head**에 대한 것인지는 receipt의 `Reviewed commit`으로만 확인된다. 👍는 커밋을 특정하지 못해 보조 정보일 뿐이다.
+   - 리뷰할 게 **하나도 없으면** → PR 본문에 **👍(`:+1:`) 리액션**, receipt 코멘트, 상태 요약의 `completed`·`has_any_findings:false`(아래 2절)로 보인다. **clean은 "Codex 리뷰·인라인·처리할 대화 코멘트가 0건 + 현재 head 대상 무이슈 판정(receipt 또는 상태 JSON)이 있음 + 현재 head 리뷰가 진행 중이 아님"일 때다**(2절 판정 순서). 리뷰 조회가 빈 배열인 것은 동기화 지연이 아니라 검토 완료 + 무지적일 수 있지만, 그것이 **현재 head**에 대한 것인지는 receipt의 `Reviewed commit` 또는 상태 JSON의 `commit_sha`로만 확인된다. 👍는 커밋을 특정하지 못해 보조 정보일 뿐이다.
 3. **의사결정 가드:** 코멘트가 프로젝트의 확정된 의사결정(하네스 장착 시 `docs/raw/feature/<slug>/{prd,adr}.md`의 approved PRD / accepted ADR)에 **반하는 내용**이면, 임의로 적용하지 않는다. 사용자에게 충돌을 설명하고 **ADR supersede 여부를 먼저 논의**한 뒤 결정에 따른다.
 4. **수정은 항상 PR의 head 브랜치에서만.** `main`/기본 브랜치 직접 커밋·푸시 금지. **history 재작성 push 전면 금지**(`--force`, `--force-with-lease`, `+`-refspec, 강제 non-fast-forward 포함).
 5. 커밋·푸시·답글은 이 스킬 호출로 위임된 작업이라 진행 가능하나, **의사결정 충돌 / 사실관계 불확실한 큰 변경 / 비정상 상태(머지·닫힘·fork·non-fast-forward)** 는 사용자 확인을 먼저 받는다.
@@ -85,7 +85,7 @@ gh api repos/<O>/<R>/issues/<N>/comments --paginate \
     --jq '[.[]|select(.user.type=="Bot" and (.user.login|ascii_downcase|test("codex")) and ((.body // "")|contains("<!-- codex-pull-request-review-summary -->")))|{id,updated_at,code_review:(first((.body|capture("codex-review-state:v[0-9]+ (?<j>\\{.*\\}) -->").j)|try (fromjson|.code_review|{status,commit_sha,has_any_findings}) catch null) // null)}]'
   ```
   1. **리뷰 진행 중** — `code_review.status == "running"`(실측된 진행 값만 인정)이고 `code_review.commit_sha == headRefOid` → clean이 아니라 **"Codex 리뷰 진행 중"**으로 보고하고 끝낸다(끝날 때까지 감시하려면 `/lph:pr-codex-loop`).
-  2. **현재 head 대상 receipt** — receipt의 `Reviewed commit`이 현재 `headRefOid`의 접두사 → **clean**("리뷰할 것 없음" 보고 후 종료).
+  2. **현재 head 대상 무이슈 판정** — receipt의 `Reviewed commit`이 현재 `headRefOid`의 접두사이거나, 상태 조회가 `status == "completed"` + `has_any_findings == false` + `commit_sha == headRefOid` → **clean**("리뷰할 것 없음" 보고 후 종료).
   3. **그 밖** — receipt가 옛 커밋 대상이면 "마지막 push 이후 아직 리뷰되지 않음"을, Codex 흔적이 전혀 없으면 "아직 리뷰 전"을 보고하고 대기/재시도 여부를 묻는다(재리뷰·감시는 `/lph:pr-codex-loop`). PR 본문 👍(`gh api repos/<O>/<R>/issues/<N>/reactions`)는 커밋을 특정하지 못해 push 뒤에도 남으므로 **단독으로 clean을 확정하지 않는다** — 👍만 있으면 "👍 있음(커밋 미특정)"으로 함께 보고한다.
 
 ### 3. 컨텍스트 종합 + 검증
@@ -158,7 +158,7 @@ clean인 경우엔 "리뷰할 것 없음"만 간결히 보고. (반영 후 재�
 
 ## 주의사항
 - **`gh` CLI 우선** — 항상 `gh ...`, 조회는 `--jq` 투영+Codex 필터. gh 미가용 시에만 `mcp__github__*` MCP 폴백(deferred면 `ToolSearch` 선행). **gh·MCP 둘 다 없으면 답글·푸시 불가** → 사용자에게 보고. write 전 계정·호스트 가드(`gh api user -q .login` 인증 계정 + `git remote get-url origin` 호스트 확인, 다르거나 불명확하면 중단; 특정 계정 고정 금지).
-- **clean 판정 = Codex 리뷰·인라인·처리할 대화 코멘트 0건 + 현재 head 대상 receipt + 현재 head 리뷰 진행 중 아님(2절 판정 순서).** 👍는 커밋 미특정이라 보조 정보일 뿐이다.
+- **clean 판정 = Codex 리뷰·인라인·처리할 대화 코멘트 0건 + 현재 head 대상 무이슈 판정(receipt 또는 상태 JSON `completed`·`has_any_findings:false`) + 현재 head 리뷰 진행 중 아님(2절 판정 순서).** 👍는 커밋 미특정이라 보조 정보일 뿐이다.
 - Codex 봇 = `user.type=="Bot"` + `chatgpt-codex-connector[bot]`(보조: login에 codex 포함). 사람 코멘트는 보고만. Codex 상태 요약 코멘트(`<!-- codex-pull-request-review-summary -->`)는 진행 표시라 리뷰로 읽지 않는다.
 - 의사결정에 반하는 지적은 **사용자 논의 전 절대 코드 반영 금지.**
 - 수정·푸시는 **PR head 브랜치 한정**. **머지/닫힘/fork/non-fast-forward**는 멈추고 사용자 확인. **force 계열 push 전면 금지.**

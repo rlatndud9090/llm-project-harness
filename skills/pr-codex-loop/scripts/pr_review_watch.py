@@ -56,10 +56,12 @@ Codex status-summary comment (2026-12):
   review and not a verdict. Counting it as activity made the first poll wake the
   agent with a false `new_activity` (and set `has_actual_response`), and every
   restart with the same trigger re-woke on the same comment because seen-ids
-  reset. `watch` now drops it from activity/response/no-issues entirely and only
-  surfaces its parsed state as the diagnostic `codex_review_status`. Actual
-  verdicts still come from the receipt comment (`<!-- codex-review-receipt:v1
-  -->`, no-issues text), pull reviews, inline comments, and reactions.
+  reset. `watch` never counts it as activity; its parsed state is surfaced as
+  `codex_review_status`. Verdicts come from the receipt comment (`<!--
+  codex-review-receipt:v1 -->`, no-issues text, head-bound), pull reviews,
+  inline comments, reactions, OR (v2.19.2) the status JSON itself when it says
+  `completed` + `has_any_findings: false` for the current head (head-bound and
+  wording-free; an OR signal, the others stay because the format is internal).
 """
 
 from __future__ import annotations
@@ -246,6 +248,21 @@ def is_stale_receipt(body: str | None, head_sha: str | None) -> bool:
     if not reviewed or not head_sha:
         return False
     return not head_sha.lower().startswith(reviewed)
+
+
+def is_status_no_issues(parsed: dict[str, Any] | None, head_sha: str | None) -> bool:
+    """Status JSON says the code review of the CURRENT head completed with no
+    findings. Strict: status must be exactly "completed", has_any_findings must
+    be literally False (None/unknown is not "no findings"), and commit_sha must
+    name the head (full SHA; prefix tolerated)."""
+    if not parsed or not head_sha:
+        return False
+    commit = parsed.get("commit_sha")
+    if parsed.get("status") != "completed" or parsed.get("has_any_findings") is not False:
+        return False
+    if not isinstance(commit, str) or len(commit) < 7:
+        return False
+    return head_sha.lower().startswith(commit.lower())
 
 
 def is_codex_status_comment(body: str | None) -> bool:
@@ -552,13 +569,19 @@ def fetch_watch_state(
         scan_state["last_review_comment_since"], review_comments, "updated_at", "created_at"
     )
     codex_issue_comments = []
+    status_no_issues = False
     for comment in issue_comments:
         comment_id = comment.get("id")
         if is_codex_actor(comment.get("user", {}).get("login")) and is_codex_status_comment(comment.get("body")):
-            # Progress display, not a review: never activity / response / verdict.
+            # Progress display, not a review: never activity (a verdict only below).
             # Re-fetched on every in-place edit (since= tracks updated_at), so its
             # latest parsed state simply overwrites the diagnostic each time.
             parsed = parse_codex_review_state(comment.get("body"))
+            # OR verdict: Codex's own machine-readable "completed, no findings"
+            # for exactly this head. Only seen when edited after the trigger
+            # (since= is updated_at-based), so an old state cannot leak in.
+            if is_status_no_issues(parsed, head_sha):
+                status_no_issues = True
             scan_state["codex_review_status"] = {
                 "comment_id": comment_id,
                 "updated_at": comment.get("updated_at"),
@@ -650,11 +673,11 @@ def fetch_watch_state(
     unresolved_codex_threads = fetch_unresolved_codex_threads(owner, repo, pr_number)
 
     has_new_activity = bool(codex_issue_comments or codex_reviews or codex_thread_comments)
-    if has_new_activity or codex_pr_no_issues_reactions:
+    if has_new_activity or codex_pr_no_issues_reactions or status_no_issues:
         scan_state["has_seen_actual_response"] = True
     if any(has_no_issues_text(comment.get("body")) for comment in codex_issue_comments) or any(
         has_no_issues_text(review.get("body")) for review in codex_reviews
-    ) or bool(codex_pr_no_issues_reactions):
+    ) or bool(codex_pr_no_issues_reactions) or status_no_issues:
         scan_state["has_seen_no_issues"] = True
         scan_state["verdict_head"] = head_sha
 
@@ -674,8 +697,8 @@ def fetch_watch_state(
         "new_codex_thread_comments": len(codex_thread_comments),
         "new_codex_reactions": len(codex_pr_no_issues_reactions),
         "codex_terminal_state": terminal_state,
-        # Diagnostic only (never a completion or activity signal): latest parsed
-        # state of the Codex status-summary comment, or None if not seen yet.
+        # Latest parsed state of the Codex status-summary comment (None if not
+        # seen yet). Never activity; a verdict only via is_status_no_issues.
         "codex_review_status": scan_state.get("codex_review_status"),
         "stale_receipt_ids": sorted(scan_state["stale_receipt_ids"]),
         "has_actual_response": scan_state["has_seen_actual_response"],

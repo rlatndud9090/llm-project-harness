@@ -82,7 +82,7 @@ gh pr view <N> --repo <OWNER>/<REPO> \
    - (MCP `pull_request_read` get_reviews / get_review_comments, `issue_read` get_comments도 가능하나, 필드 투영이 안 되므로 대량일수록 `--jq` 경로가 토큰상 유리하다.)
 2. **Codex 봇 필터:** `user.type == "Bot"` **AND** login이 `chatgpt-codex-connector[bot]`(보조: login에 `codex` 포함, 대소문자 무시). 사람 코멘트는 자동 수정 대상이 아니다(보고만).
    - **Codex 메타 코멘트 두 종류는 리뷰 지적이 아니다 — 열어서 분석하지 않는다.** 둘 다 대화(issue) 코멘트로 달리고 숨은 HTML 마커로 식별한다(문구가 아니라 마커로 판별).
-     - **상태 요약 코멘트** — `<!-- codex-pull-request-review-summary -->`로 시작하고 `<!-- codex-review-state:v1 {json} -->` 줄을 품은 "Codex Review Summary" 표(상태·커밋·트리거). `@codex review`를 걸면 **몇 초 뒤(실측 +14초, 리뷰 진행 중) 새로 생성**되고, 리뷰가 끝나면 **같은 코멘트가 제자리 수정**된다(`updated_at`만 바뀜). 진행 표시일 뿐 리뷰도 판정도 아니다. 위 jq가 걸러내고, watch helper도 새 활동·실제 응답·무이슈 어디에도 세지 않는다(상태 JSON은 verdict의 진단 필드 `codex_review_status`로만 노출). "Codex가 뭔가 달았다"로 오인해 본문을 읽고 분석하는 왕복이 이 스킬의 알려진 토큰 낭비였다.
+     - **상태 요약 코멘트** — `<!-- codex-pull-request-review-summary -->`로 시작하고 `<!-- codex-review-state:v1 {json} -->` 줄을 품은 "Codex Review Summary" 표(상태·커밋·트리거). `@codex review`를 걸면 **몇 초 뒤(실측 +14초, 리뷰 진행 중) 새로 생성**되고, 리뷰가 끝나면 **같은 코멘트가 제자리 수정**된다(`updated_at`만 바뀜). 리뷰 지적이 아니라 진행 표시다. 위 jq가 걸러내고 watch helper도 새 활동으로 세지 않는다(상태 JSON은 verdict의 `codex_review_status`로 노출). 다만 그 JSON이 현재 head에 대해 `completed` + `has_any_findings: false`면 helper가 receipt·`+1`과 나란히(OR) 무이슈 판정으로 쓴다. "Codex가 뭔가 달았다"로 오인해 본문을 읽고 분석하는 왕복이 이 스킬의 알려진 토큰 낭비였다.
      - **receipt 코멘트** — `<!-- codex-review-receipt:v1 -->`로 시작하고 `Codex Review: Didn't find any major issues…` + `Reviewed commit:` 줄(짧은 SHA)을 담는다. **무이슈 판정** 신호이지 처리할 항목이 아니다(helper가 `NO_ISSUES_PATTERNS`로 판정에 쓰되, `Reviewed commit`이 현재 head의 접두사인 receipt만 센다 — 다른 커밋 대상 receipt는 verdict의 `stale_receipt_ids`로만 남는다).
 3. **첫 조회 분기:**
    - **미처리 Codex 항목이 있으면** → 4단계로. (상태 요약 코멘트·receipt 코멘트는 항목으로 세지 않는다.)
@@ -92,7 +92,7 @@ gh pr view <N> --repo <OWNER>/<REPO> \
        --jq '[.[]|select(.user.type=="Bot" and (.user.login|ascii_downcase|test("codex")) and ((.body // "")|contains("<!-- codex-pull-request-review-summary -->")))|{id,updated_at,code_review:(first((.body|capture("codex-review-state:v[0-9]+ (?<j>\\{.*\\}) -->").j)|try (fromjson|.code_review|{status,commit_sha,has_any_findings}) catch null) // null)}]'
      ```
      1. **리뷰 진행 중** — `code_review.status == "running"`(실측된 진행 값만 인정, allowlist)이고 `code_review.commit_sha == headRefOid`. 이미 누군가(수동 `@codex review`든 PR 생성·ready 자동 리뷰든) 현재 head 리뷰를 돌리고 있으니 **새 트리거를 걸지 않는다**(중복 리뷰·Codex 쿼터 낭비 방지). 트리거 코멘트를 찾지 말고 상태 코멘트의 `updated_at`(진행으로 바뀐 시각 — 이 리뷰의 결과는 모두 그 뒤에 달린다)을 기준으로 7.3(ack)을 건너뛰고 8단계 watch에 바로 들어간다: `--trigger-ts <상태 코멘트 updated_at> --trigger-comment-id 0 --trigger-ack-state pr-body-auto-review`(이 모드는 receipt·리뷰에 더해 PR 본문 `+1`도 기준 시각 이후 것만 본다). `running`인데 `commit_sha`가 옛 커밋이면 현재 head 리뷰가 아니므로 3번으로 간다.
-     2. **현재 head 대상 receipt → clean 후보** — receipt의 `Reviewed commit`이 현재 `headRefOid`의 접두사일 때만. **done은 CI 조건까지 채워야 한다(protocol §3.3)** — watch와 같은 판정 규칙으로 확인한다:
+     2. **현재 head 대상 무이슈 판정 → clean 후보** — receipt의 `Reviewed commit`이 현재 `headRefOid`의 접두사이거나, 위 상태 조회가 `status == "completed"` + `has_any_findings == false` + `commit_sha == headRefOid`일 때만. **done은 CI 조건까지 채워야 한다(protocol §3.3)** — watch와 같은 판정 규칙으로 확인한다:
         ```bash
         python3 "$PR_REVIEW_WATCH" ci --owner <O> --repo <R> --pr-number <N>   # → {"head_sha","ci_state"}
         ```
@@ -180,7 +180,7 @@ python3 "$PR_REVIEW_WATCH" watch \
 > **폴링은 적응형(protocol §5.2):** 첫 응답 대기는 COLD(초반 30초, 상한 120초), 무이슈 판정 후 CI/스레드만 남았거나 CI PENDING이면 HOT(20초)로 전환해 종료 임박 시 빠르게 인식한다. 백그라운드 폴은 토큰이 아니라 값싼 `gh` 콜만 쓰므로 간격을 반응성 기준으로 잡는다. 간격 조정이 필요하면 `--schedule`/`--hot-interval`로 넘긴다(기본값 권장).
 
 watch 종료 시 stdout JSON `result` 분기:
-- **`new_activity`** → 즉시 **2단계로 복귀**(state의 새 코멘트/리뷰 읽기 → 4~7 반복). Codex 상태 요약 코멘트로는 `new_activity`가 나지 않는다(helper가 제외) — 그러니 `new_activity`면 실제 리뷰/코멘트가 왔다는 뜻이다. `state.codex_review_status`(`status`·`commit_sha`·`has_any_findings`)는 진단용이며 완료·활동 판정에 쓰지 않는다.
+- **`new_activity`** → 즉시 **2단계로 복귀**(state의 새 코멘트/리뷰 읽기 → 4~7 반복). Codex 상태 요약 코멘트로는 `new_activity`가 나지 않는다(helper가 제외) — 그러니 `new_activity`면 실제 리뷰/코멘트가 왔다는 뜻이다. `state.codex_review_status`(`status`·`commit_sha`·`has_any_findings`)는 활동 판정에 쓰지 않는다(무이슈 OR 신호로만 helper가 반영 — 직접 해석해 done 하지 않는다).
 - **`no_issues`** → helper가 CI(SUCCESS/NONE)·has_actual_response·명시적 무이슈까지 검증한 상태 → **`done`, 9단계 보고.** (thread resolved 여부는 완료와 무관.) 하네스 CI(local-first)는 push 커밋의 gate 증거가 맞으면 `harness:check`만 돌아 금방 끝나고, 증거가 없으면 full gate를 돈다.
 - **`timeout`** → **종료 금지.** 같은 트리거로 watch를 **다시 백그라운드 실행**(cycle 재개). 사용자 중단/blocker/컨텍스트 한계가 아니면 계속. timeout verdict의 `codex_review_status`로 "Codex가 아직 리뷰 중"인지 "끝났는데 인식할 응답이 없는지"를 가늠할 수 있다(진단용 — 이것만으로 완료·재트리거를 판단하지 않는다). **예외 — head가 바뀌어 옛 리뷰만 돌아온 경우:** `state.stale_receipt_ids`가 비어 있지 않거나 watch 도중 head가 바뀌었으면(`state.head_sha` ≠ 트리거한 head) 현재 head는 리뷰되지 않은 것이므로 같은 트리거로 재개하지 말고 7단계 재리뷰 트리거로 간다(같은 트리거 재개는 영구 timeout).
 - 프로세스가 죽었으면: 생존 확인 후 같은 트리거로 재개(중복 watch 금지).

@@ -10,7 +10,7 @@ SKILL.md보다 이 문서가 더 상세하며, 충돌 시 **이 문서의 non-ne
 ## 0. 절대 규칙 (Non-Negotiable)
 
 - 재리뷰(`@codex review`)를 올린 뒤에는 아래 **세 가지 중 하나**가 나올 때까지 루프를 유지한다. 그 외의 어떤 이유로도 완료로 간주하지 않는다.
-  1. **Codex의 명시적 무이슈 판정** (현재 head 대상 본문 텍스트 매치, 또는 `pr-body-auto-review` 기준 시각 이후의 PR 본문 `+1` — 초기 자동리뷰, 그리고 진입 시 진행 중 리뷰를 상태 코멘트 `updated_at` 기준으로 watch할 때)
+  1. **Codex의 명시적 무이슈 판정** (현재 head 대상 본문 텍스트 매치, 현재 head 대상 상태 요약 JSON의 `completed`+`has_any_findings:false`, 또는 `pr-body-auto-review` 기준 시각 이후의 PR 본문 `+1` — 초기 자동리뷰, 그리고 진입 시 진행 중 리뷰를 상태 코멘트 `updated_at` 기준으로 watch할 때)
   2. **사용자의 명시적 중단**
   3. **복구 불가능한 blocker** (권한/인증/PR 상태 등)
 - 아래 신호들은 **단독으로 완료 근거가 될 수 없다.**
@@ -21,7 +21,7 @@ SKILL.md보다 이 문서가 더 상세하며, 충돌 시 **이 문서의 non-ne
 - **thread resolved 상태는 완료조건이 아니다.** 스레드 resolve는 Codex의 신호가 아니라 **에이전트의 행동**이므로 완료 게이트에 넣지 않는다. (넣으면 에이전트가 resolve하지 않는 한 무이슈 응답이 와도 watch가 영구 대기하는 데드락이 된다 — 실측 hang.) resolve는 선택적 정리일 뿐 done 판정과 무관하다.
 - **watch 1회가 `timeout`으로 끝나는 것은 종료가 아니라, 같은 cycle을 재개하라는 신호다.** `timeout`을 성공/완료로 보고하면 프로토콜 위반이다.
 - 새 Codex 리뷰/코멘트가 도착하면 **반드시 읽고**, 타당한 항목을 반영한 뒤 다시 재리뷰 요청 루프로 돌아간다. 읽지 않고 넘어가면 스킬 실패다.
-- **Codex 상태 요약 코멘트는 "새 Codex 코멘트"가 아니다.** `<!-- codex-pull-request-review-summary -->`(+ `<!-- codex-review-state:v1 {json} -->`) 마커를 단 이 코멘트는 트리거 직후 생성되고 리뷰가 끝나면 제자리 수정되는 진행 표시다. 리뷰 지적도 무이슈 판정도 아니므로 읽고 분석하지 않으며, 완료 근거로도 쓰지 않는다(그 상태 JSON이 `completed`·`has_any_findings:false`여도 마찬가지 — 판정은 receipt/리뷰/리액션). helper가 이미 걸러 낸다(§4).
+- **Codex 상태 요약 코멘트는 "새 Codex 코멘트"가 아니다.** `<!-- codex-pull-request-review-summary -->`(+ `<!-- codex-review-state:v1 {json} -->`) 마커를 단 이 코멘트는 트리거 직후 생성되고 리뷰가 끝나면 제자리 수정되는 진행 표시다. 리뷰 지적이 아니므로 읽고 분석하지 않는다(helper가 이미 걸러 낸다, §4). 단 그 상태 JSON이 **현재 head에 대해 `status == "completed"` + `has_any_findings: false`**(`commit_sha`가 head)이면 Codex 자신의 기계 판독 무이슈 판정이므로 receipt·`+1`과 **나란히(OR)** 무이슈로 인정한다. 이 형식은 문서화되지 않은 내부 형식이라 receipt·`+1` 경로를 지우지 않는다.
 - 루프 진입 시점에 **이미 존재하는** 미처리 Codex 리뷰/스레드/코멘트가 있으면, "지금 새 리뷰 없음"으로 끝내지 말고 그것부터 `process_reviews`로 처리한다.
 - 기본모드는 **live-watch**다. 사용자가 명시적으로 "이번 패스까지만"/"스냅샷"을 요청하지 않으면 one-pass로 축소하지 않는다.
 - 아래 판단·행동은 **메인 에이전트만** 최종 수행한다.
@@ -178,6 +178,7 @@ helper stdout의 `result` 필드로 분기:
 1. 최신 trigger 이후 Codex의 **실제 응답**이 존재 (`has_actual_response == true`)
 2. 아래 중 하나:
    - 수동 `@codex review` 이후 **명시적 무이슈 문구** (helper의 `NO_ISSUES_PATTERNS` 매치)
+   - 트리거 이후 수정된 상태 요약 코멘트의 JSON이 현재 head(`commit_sha`)에 대해 `status == "completed"` + `has_any_findings: false`
    - `pr-body-auto-review` 모드(초기 PR 자동리뷰, 또는 진입 시 진행 중 리뷰를 상태 코멘트 `updated_at` 기준으로 watch할 때)에서 그 기준 시각 이후 생긴 Codex bot의 PR 본문 `+1` 리액션
    - (helper는 receipt의 `Reviewed commit`이 현재 head의 접두사일 때만 무이슈로 센다 — 겹친 옛 리뷰의 receipt로 거짓 완료가 나지 않게)
 3. CI가 모두 성공(`SUCCESS`)이거나, configured check가 전혀 없어 `NONE`
@@ -192,9 +193,9 @@ helper stdout의 `result` 필드로 분기:
 
 ## 4. Loop Semantics
 
-- 루프 진입 시 이미 존재하는 Codex review/thread/issue comment가 있으면 그것부터 읽고 `process_reviews`로 시작한다. 단 Codex 메타 코멘트(상태 요약·receipt, §0)는 처리할 항목이 아니다. 진입 시 처리 항목이 없으면 SKILL.md 2단계 3의 순서(처음 맞는 분기 하나)를 따른다: ① 상태 요약이 `running`이고 그 `commit_sha`가 현재 head면 새 트리거 없이 상태 코멘트 `updated_at`을 기준 시각으로 `watch`(`pr-body-auto-review`), ② 현재 head 대상 receipt가 있으면 helper `ci`로 CI를 확인해 `SUCCESS`/`NONE`일 때만 `done`(§3.3의 CI 조건은 진입 시점에도 생략하지 않는다), ③ 그 밖은 트리거. PR 본문 `+1`은 커밋을 특정하지 못하므로 진입 시점의 clean 근거가 아니다.
+- 루프 진입 시 이미 존재하는 Codex review/thread/issue comment가 있으면 그것부터 읽고 `process_reviews`로 시작한다. 단 Codex 메타 코멘트(상태 요약·receipt, §0)는 처리할 항목이 아니다. 진입 시 처리 항목이 없으면 SKILL.md 2단계 3의 순서(처음 맞는 분기 하나)를 따른다: ① 상태 요약이 `running`이고 그 `commit_sha`가 현재 head면 새 트리거 없이 상태 코멘트 `updated_at`을 기준 시각으로 `watch`(`pr-body-auto-review`), ② 현재 head 대상 무이슈 판정(receipt, 또는 상태 JSON `completed`·`has_any_findings:false`·`commit_sha == head`)이 있으면 helper `ci`로 CI를 확인해 `SUCCESS`/`NONE`일 때만 `done`(§3.3의 CI 조건은 진입 시점에도 생략하지 않는다), ③ 그 밖은 트리거. PR 본문 `+1`은 커밋을 특정하지 못하므로 진입 시점의 clean 근거가 아니다.
 - "새 trigger 이후 활동만" 보는 증분 조회는 **기존 미처리 리뷰가 없다는 것이 확인된 뒤에만** 사용한다.
-- `watch`에서 새 Codex 활동이 생기면 즉시 `process_reviews`로 복귀. 새 활동 = issue comment / pull review / review thread comment (+ 초기모드에서는 PR 본문 reaction). **단 Codex 상태 요약 코멘트(§0)는 issue comment여도 새 활동·실제 응답(`has_actual_response`)·무이슈 어디에도 세지 않는다** — helper가 마커로 제외하고 그 상태 JSON만 진단 필드 `codex_review_status`(`comment_id`·`updated_at`·`status`·`commit_sha`·`has_any_findings`·`has_unresolved_findings`)로 verdict와 timeout 출력에 싣는다. (옛 helper는 이 코멘트를 활동으로 세어 트리거 직후 첫 폴에서 거짓 `new_activity`를 냈고, 같은 트리거로 재시작할 때마다 seen-id가 초기화돼 같은 코멘트로 다시 깨어났다.)
+- `watch`에서 새 Codex 활동이 생기면 즉시 `process_reviews`로 복귀. 새 활동 = issue comment / pull review / review thread comment (+ 초기모드에서는 PR 본문 reaction). **단 Codex 상태 요약 코멘트(§0)는 issue comment여도 새 활동으로는 세지 않는다. 현재 head 대상 `completed` + `has_any_findings: false`일 때만 실제 응답(`has_actual_response`)·무이슈 OR 신호로 센다(§0·§3.3)** — helper가 마커로 제외하고 그 상태 JSON을 `codex_review_status`(`comment_id`·`updated_at`·`status`·`commit_sha`·`has_any_findings`·`has_unresolved_findings`)로 verdict와 timeout 출력에 싣는다. (옛 helper는 이 코멘트를 활동으로 세어 트리거 직후 첫 폴에서 거짓 `new_activity`를 냈고, 같은 트리거로 재시작할 때마다 seen-id가 초기화돼 같은 코멘트로 다시 깨어났다.)
 - 증분 조회는 helper가 `since` 기반으로 처리한다(issue comments / review comments) — 에이전트는 verdict만 받는다.
 - `done`은 §3.3의 4조건을 모두 만족할 때만 가능.
 
