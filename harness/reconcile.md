@@ -28,6 +28,10 @@
 
 ---
 
+## 2.19.1
+
+- (없음)
+
 ## 2.19.0
 
 - (배선) `/lph-init` 재실행(먼저 `--dry-run`). commit-msg 훅이 로컬 gate 증거(`Harness-Gate` trailer)를 붙이게 되고, 훅 엔진 경로가 사라지면 막지 않고 재-init을 안내하며, `.git/info/exclude`에 에이전트 산출물 경로(`.claude/worktrees/`·`.playwright-cli/`·`.omc/` 등)가 들어간다. 다시 돌리기 전까지는 trailer가 없어 CI가 예전처럼 full로 돈다(안전하지만 분 절감 없음).

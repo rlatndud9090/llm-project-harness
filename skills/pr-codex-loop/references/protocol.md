@@ -10,7 +10,7 @@ SKILL.md보다 이 문서가 더 상세하며, 충돌 시 **이 문서의 non-ne
 ## 0. 절대 규칙 (Non-Negotiable)
 
 - 재리뷰(`@codex review`)를 올린 뒤에는 아래 **세 가지 중 하나**가 나올 때까지 루프를 유지한다. 그 외의 어떤 이유로도 완료로 간주하지 않는다.
-  1. **Codex의 명시적 무이슈 판정** (본문 텍스트 매치 또는 초기 자동리뷰의 PR 본문 `+1`)
+  1. **Codex의 명시적 무이슈 판정** (현재 head 대상 본문 텍스트 매치, 또는 `pr-body-auto-review` 기준 시각 이후의 PR 본문 `+1` — 초기 자동리뷰, 그리고 진입 시 진행 중 리뷰를 상태 코멘트 `updated_at` 기준으로 watch할 때)
   2. **사용자의 명시적 중단**
   3. **복구 불가능한 blocker** (권한/인증/PR 상태 등)
 - 아래 신호들은 **단독으로 완료 근거가 될 수 없다.**
@@ -21,6 +21,7 @@ SKILL.md보다 이 문서가 더 상세하며, 충돌 시 **이 문서의 non-ne
 - **thread resolved 상태는 완료조건이 아니다.** 스레드 resolve는 Codex의 신호가 아니라 **에이전트의 행동**이므로 완료 게이트에 넣지 않는다. (넣으면 에이전트가 resolve하지 않는 한 무이슈 응답이 와도 watch가 영구 대기하는 데드락이 된다 — 실측 hang.) resolve는 선택적 정리일 뿐 done 판정과 무관하다.
 - **watch 1회가 `timeout`으로 끝나는 것은 종료가 아니라, 같은 cycle을 재개하라는 신호다.** `timeout`을 성공/완료로 보고하면 프로토콜 위반이다.
 - 새 Codex 리뷰/코멘트가 도착하면 **반드시 읽고**, 타당한 항목을 반영한 뒤 다시 재리뷰 요청 루프로 돌아간다. 읽지 않고 넘어가면 스킬 실패다.
+- **Codex 상태 요약 코멘트는 "새 Codex 코멘트"가 아니다.** `<!-- codex-pull-request-review-summary -->`(+ `<!-- codex-review-state:v1 {json} -->`) 마커를 단 이 코멘트는 트리거 직후 생성되고 리뷰가 끝나면 제자리 수정되는 진행 표시다. 리뷰 지적도 무이슈 판정도 아니므로 읽고 분석하지 않으며, 완료 근거로도 쓰지 않는다(그 상태 JSON이 `completed`·`has_any_findings:false`여도 마찬가지 — 판정은 receipt/리뷰/리액션). helper가 이미 걸러 낸다(§4).
 - 루프 진입 시점에 **이미 존재하는** 미처리 Codex 리뷰/스레드/코멘트가 있으면, "지금 새 리뷰 없음"으로 끝내지 말고 그것부터 `process_reviews`로 처리한다.
 - 기본모드는 **live-watch**다. 사용자가 명시적으로 "이번 패스까지만"/"스냅샷"을 요청하지 않으면 one-pass로 축소하지 않는다.
 - 아래 판단·행동은 **메인 에이전트만** 최종 수행한다.
@@ -169,7 +170,7 @@ helper stdout의 `result` 필드로 분기:
 
 - `new_activity` → **즉시 `process_reviews`로 복귀.** `state.codex_issue_comments` / `codex_reviews` / `codex_thread_comments`를 읽어 새 지적을 처리한다.
 - `no_issues` → **종료 후보.** helper가 이미 `ci_state ∈ {SUCCESS, NONE}` + `has_actual_response == true` + 명시적 무이슈 판정을 함께 검증한 상태다. 이 조건 하에서만 `done`. (unresolved thread 수는 진단 정보로만 verdict에 실리고 완료를 막지 않는다.)
-- `timeout` → **종료 금지.** 같은 `trigger_ts`/`trigger_comment_id`/`trigger_ack_state`로 watch를 **다시 백그라운드 실행**한다(`watch_timeout → watch`). 새 2시간을 여는 것이지, 완료가 아니다.
+- `timeout` → **종료 금지.** 같은 `trigger_ts`/`trigger_comment_id`/`trigger_ack_state`로 watch를 **다시 백그라운드 실행**한다(`watch_timeout → watch`). 새 2시간을 여는 것이지, 완료가 아니다. 단 `state.stale_receipt_ids`가 있거나 `state.head_sha`가 트리거한 head와 다르면(watch 도중 push) 현재 head는 리뷰되지 않았으므로 재개 대신 `post_trigger`(재트리거)로 간다. helper는 head가 바뀌면 이전 무이슈·응답 판정을 버린다.
 - (백그라운드 프로세스가 죽었거나 결과가 비면) → 프로세스 생존 여부 확인 후, 같은 트리거로 재개. 중복 watch를 동시에 띄우지 않는다.
 
 ### 3.3 완료(`done`) 조건 — 모두 충족해야 함
@@ -177,7 +178,8 @@ helper stdout의 `result` 필드로 분기:
 1. 최신 trigger 이후 Codex의 **실제 응답**이 존재 (`has_actual_response == true`)
 2. 아래 중 하나:
    - 수동 `@codex review` 이후 **명시적 무이슈 문구** (helper의 `NO_ISSUES_PATTERNS` 매치)
-   - 초기 PR 자동리뷰에서 Codex bot의 PR 본문 `+1` 리액션
+   - `pr-body-auto-review` 모드(초기 PR 자동리뷰, 또는 진입 시 진행 중 리뷰를 상태 코멘트 `updated_at` 기준으로 watch할 때)에서 그 기준 시각 이후 생긴 Codex bot의 PR 본문 `+1` 리액션
+   - (helper는 receipt의 `Reviewed commit`이 현재 head의 접두사일 때만 무이슈로 센다 — 겹친 옛 리뷰의 receipt로 거짓 완료가 나지 않게)
 3. CI가 모두 성공(`SUCCESS`)이거나, configured check가 전혀 없어 `NONE`
 
 하네스 CI(local-first)는 push 커밋에 로컬 gate 증거(`Harness-Gate` trailer)가 맞으면 `harness:check`만 돌아 금방 끝나고, 증거가 없으면 full gate를 돈다(`commit-protocol.md` 「로컬 gate 증거(Harness-Gate trailer)와 push 전 base 동기화」).
@@ -190,9 +192,9 @@ helper stdout의 `result` 필드로 분기:
 
 ## 4. Loop Semantics
 
-- 루프 진입 시 이미 존재하는 Codex review/thread/issue comment가 있으면 그것부터 읽고 `process_reviews`로 시작한다.
+- 루프 진입 시 이미 존재하는 Codex review/thread/issue comment가 있으면 그것부터 읽고 `process_reviews`로 시작한다. 단 Codex 메타 코멘트(상태 요약·receipt, §0)는 처리할 항목이 아니다. 진입 시 처리 항목이 없으면 SKILL.md 2단계 3의 순서(처음 맞는 분기 하나)를 따른다: ① 상태 요약이 `running`이고 그 `commit_sha`가 현재 head면 새 트리거 없이 상태 코멘트 `updated_at`을 기준 시각으로 `watch`(`pr-body-auto-review`), ② 현재 head 대상 receipt가 있으면 helper `ci`로 CI를 확인해 `SUCCESS`/`NONE`일 때만 `done`(§3.3의 CI 조건은 진입 시점에도 생략하지 않는다), ③ 그 밖은 트리거. PR 본문 `+1`은 커밋을 특정하지 못하므로 진입 시점의 clean 근거가 아니다.
 - "새 trigger 이후 활동만" 보는 증분 조회는 **기존 미처리 리뷰가 없다는 것이 확인된 뒤에만** 사용한다.
-- `watch`에서 새 Codex 활동이 생기면 즉시 `process_reviews`로 복귀. 새 활동 = issue comment / pull review / review thread comment (+ 초기모드에서는 PR 본문 reaction).
+- `watch`에서 새 Codex 활동이 생기면 즉시 `process_reviews`로 복귀. 새 활동 = issue comment / pull review / review thread comment (+ 초기모드에서는 PR 본문 reaction). **단 Codex 상태 요약 코멘트(§0)는 issue comment여도 새 활동·실제 응답(`has_actual_response`)·무이슈 어디에도 세지 않는다** — helper가 마커로 제외하고 그 상태 JSON만 진단 필드 `codex_review_status`(`comment_id`·`updated_at`·`status`·`commit_sha`·`has_any_findings`·`has_unresolved_findings`)로 verdict와 timeout 출력에 싣는다. (옛 helper는 이 코멘트를 활동으로 세어 트리거 직후 첫 폴에서 거짓 `new_activity`를 냈고, 같은 트리거로 재시작할 때마다 seen-id가 초기화돼 같은 코멘트로 다시 깨어났다.)
 - 증분 조회는 helper가 `since` 기반으로 처리한다(issue comments / review comments) — 에이전트는 verdict만 받는다.
 - `done`은 §3.3의 4조건을 모두 만족할 때만 가능.
 
@@ -263,7 +265,7 @@ helper stdout의 `result` 필드로 분기:
 
 - 사용자에게 능동 보고해도 되는 시점:
   - 실제 새 Codex 리뷰 활동이 도착했을 때
-  - 명시적 무이슈 판정 또는 초기 PR 자동리뷰 `+1`이 확인됐을 때(→ `done`)
+  - 명시적 무이슈 판정 또는 `pr-body-auto-review` 기준 시각 이후 `+1`이 확인됐을 때(→ `done`)
   - 사용자 판단이 필요한 blocker가 생겼을 때
   - 사용자가 snapshot/중단을 명시적으로 요청했을 때
   - 컨텍스트 한계로 checkpoint 했을 때(미완료 명시)
@@ -277,7 +279,7 @@ helper stdout의 `result` 필드로 분기:
 
 이 섹션은 §0의 완료·읽기 규칙을 **완화하지 않는다.** "모든 새 Codex 코멘트를 읽는다", "명시적 무이슈까지 루프 유지", "timeout→watch 재개"는 그대로다. 아래는 **같은 정보를 더 적은 토큰으로** 다루는 방법일 뿐이다.
 
-- **수집 투영 (O1):** issue/review/inline 코멘트는 항상 `--jq`로 (a) Codex 봇만 서버사이드 필터, (b) 에이전트가 실제 쓰는 필드만 투영해 가져온다. raw 전량 덤프는 코멘트 1건당 `user`(~1.2KB)+`_links`가 순수 노이즈다(실측 raw 대비 **-85%**). 본문(`body`)은 그대로 유지하므로 "모든 Codex 코멘트를 읽는다" 규칙 위반이 아니다.
+- **수집 투영 (O1):** issue/review/inline 코멘트는 항상 `--jq`로 (a) Codex 봇만 서버사이드 필터(issue 코멘트는 상태 요약 코멘트까지 제외 — SKILL.md 2단계의 jq), (b) 에이전트가 실제 쓰는 필드만 투영해 가져온다. raw 전량 덤프는 코멘트 1건당 `user`(~1.2KB)+`_links`가 순수 노이즈다(실측 raw 대비 **-85%**). 본문(`body`)은 그대로 유지하므로 "모든 Codex 코멘트를 읽는다" 규칙 위반이 아니다.
 - **전량 재수집 금지 (O2):** full `--paginate` 스캔은 **루프 최초 진입 1회**(기존 미처리분 확보, §4)로 한정. 이후 사이클은 §3.2 watch verdict의 `state.codex_issue_comments/codex_reviews/codex_thread_comments`(helper가 `since` 증분·투영)만 처리한다. outdated 확인용 `diff_hunk`/현재 head 코드는 **해당 코멘트만** 개별 재조회.
 - **repair 위임 (O5):** 코드 수정·심층 파일검증은 `executor`/`verifier`/`explore` 등에 위임해 **그쪽 컨텍스트**에서 churn을 소모한다. 멀티사이클 내내 살아있어야 하는 건 메인 루프 컨텍스트다. §0의 최종판단·행동(**accept/reject·needs-clarification 판정, 검증 게이트 최종 채택**, 커밋·푸시, 답글·thread resolve, `@codex review`, watch 제어)은 여전히 메인만 수행한다. 위임한 executor/verifier/explore는 **구현·검증 증거만** 만들고, 그 증거의 채택(검증 게이트 통과 판정)은 메인이 **별도 패스**로 한다 — 위임 컨텍스트의 self-approve 금지(§0:26-32).
 - **스코프 읽기:** step4 소스 확인은 코멘트가 준 `path:line` 범위와 스코프된 `git diff`만. 전파일 읽기 금지.

@@ -4,6 +4,8 @@
 Subcommands:
 - ack: wait for Codex bot `eyes` reaction on an issue comment
 - watch: monitor Codex review activity after a trigger
+- ci: one-shot CI classification of the PR head (same rule `watch` uses for
+  completion), for the loop-entry "already clean?" check
 
 For initial PR auto-review cycles, `watch` may be started directly with:
 - `trigger_ts=<PR created timestamp>`
@@ -43,12 +45,28 @@ Responsiveness redesign (2026-07):
 - `ack` polls on a fast front-loaded schedule (first check ~8s) because the
   Codex `eyes` reaction is near-instant; the old flat 60s first-check wasted a
   full minute per cycle before even looking.
+
+Codex status-summary comment (2026-12):
+- On a review trigger the Codex bot creates ONE issue comment that starts with
+  `<!-- codex-pull-request-review-summary -->` and carries a machine-readable
+  `<!-- codex-review-state:v1 {json} -->` line ("Codex Review Summary" table:
+  status / commit / trigger). It is created seconds after the trigger (observed
+  +14s, while the review is still running) and then EDITED IN PLACE when the
+  review finishes (only `updated_at` moves). It is a progress display, not a
+  review and not a verdict. Counting it as activity made the first poll wake the
+  agent with a false `new_activity` (and set `has_actual_response`), and every
+  restart with the same trigger re-woke on the same comment because seen-ids
+  reset. `watch` now drops it from activity/response/no-issues entirely and only
+  surfaces its parsed state as the diagnostic `codex_review_status`. Actual
+  verdicts still come from the receipt comment (`<!-- codex-review-receipt:v1
+  -->`, no-issues text), pull reviews, inline comments, and reactions.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import subprocess
 import sys
@@ -62,6 +80,12 @@ RECENT_REVIEW_WINDOW = 50
 DEFAULT_STATS_PATH = (
     Path.home() / ".cache" / "pr-codex-loop" / "poll_stats.jsonl"
 )
+# Codex status-summary comment markers (see the "Codex status-summary comment"
+# note above). The state marker is a prefix: the version suffix (`v1`) may move.
+CODEX_STATUS_SUMMARY_MARKER = "<!-- codex-pull-request-review-summary -->"
+CODEX_REVIEW_STATE_MARKER = "<!-- codex-review-state:"
+# Receipt comments name the commit they reviewed: "**Reviewed commit:** `226a983255`".
+RECEIPT_REVIEWED_COMMIT_RE = re.compile(r"Reviewed commit:\*{0,2}\s*`([0-9a-fA-F]{7,40})`")
 NO_ISSUES_PATTERNS = (
     "didn't find any major issues",
     "did not find any major issues",
@@ -205,6 +229,65 @@ def classify_ci(status_rollup: list[dict[str, Any]] | None) -> str:
 def has_no_issues_text(text: str | None) -> bool:
     lowered = (text or "").lower()
     return any(pattern in lowered for pattern in NO_ISSUES_PATTERNS)
+
+
+def receipt_reviewed_commit(body: str | None) -> str | None:
+    """Short SHA a Codex receipt says it reviewed, or None when the body names none."""
+    match = RECEIPT_REVIEWED_COMMIT_RE.search(body or "")
+    return match.group(1).lower() if match else None
+
+
+def is_stale_receipt(body: str | None, head_sha: str | None) -> bool:
+    """A receipt for a commit other than the current head (e.g. an overlapping
+    older review that finished after a newer trigger). Its verdict says nothing
+    about the head, so it must be neither activity nor a no-issues signal.
+    Bodies that name no commit are not judged stale (fail toward reading them)."""
+    reviewed = receipt_reviewed_commit(body)
+    if not reviewed or not head_sha:
+        return False
+    return not head_sha.lower().startswith(reviewed)
+
+
+def is_codex_status_comment(body: str | None) -> bool:
+    """Whether an issue comment body is the Codex status-summary display.
+
+    Matches on Codex's own hidden markers, not on wording, so a localized or
+    reworded table still matches. Either marker alone is enough: the summary
+    marker identifies the comment, and the state marker only ever appears in it.
+    """
+    text = body or ""
+    return CODEX_STATUS_SUMMARY_MARKER in text or CODEX_REVIEW_STATE_MARKER in text
+
+
+def parse_codex_review_state(body: str | None) -> dict[str, Any] | None:
+    """Extract the `code_review` block of the hidden review-state JSON.
+
+    Total by design (never raises): a malformed or missing state line yields
+    None. A parse error escaping here would hit the per-poll handler and could
+    silently starve the watch, the same failure class `parse_iso` once had.
+    """
+    text = body or ""
+    start = text.find(CODEX_REVIEW_STATE_MARKER)
+    if start < 0:
+        return None
+    rest = text[start + len(CODEX_REVIEW_STATE_MARKER):]
+    brace = rest.find("{")
+    end = rest.find("-->")
+    if brace < 0 or end < 0 or brace > end:
+        return None
+    try:
+        state = json.loads(rest[brace:end].strip())
+    except (ValueError, TypeError):
+        return None
+    code_review = state.get("code_review") if isinstance(state, dict) else None
+    if not isinstance(code_review, dict):
+        return None
+    return {
+        "status": code_review.get("status"),
+        "commit_sha": code_review.get("commit_sha"),
+        "has_any_findings": code_review.get("has_any_findings"),
+        "has_unresolved_findings": code_review.get("has_unresolved_findings"),
+    }
 
 
 def fetch_codex_comment_reactions(owner: str, repo: str, comment_id: int) -> list[dict[str, Any]]:
@@ -452,6 +535,16 @@ def fetch_watch_state(
     review_comments = fetch_review_comments_since(owner, repo, pr_number, scan_state["last_review_comment_since"])
     recent_reviews = fetch_recent_reviews(owner, repo, pr_number)
 
+    # A verdict is about the head it was given on. If the head moved since the
+    # no-issues signal was recorded (someone pushed mid-watch), that verdict no
+    # longer covers the PR: drop it and wait for a response about the new head.
+    head_sha = pr.get("headRefOid")
+    verdict_head = scan_state.get("verdict_head")
+    if verdict_head and head_sha and verdict_head != head_sha:
+        scan_state["has_seen_no_issues"] = False
+        scan_state["has_seen_actual_response"] = False
+        scan_state["verdict_head"] = None
+
     scan_state["last_issue_comment_since"] = advance_since(
         scan_state["last_issue_comment_since"], issue_comments, "updated_at", "created_at"
     )
@@ -461,6 +554,22 @@ def fetch_watch_state(
     codex_issue_comments = []
     for comment in issue_comments:
         comment_id = comment.get("id")
+        if is_codex_actor(comment.get("user", {}).get("login")) and is_codex_status_comment(comment.get("body")):
+            # Progress display, not a review: never activity / response / verdict.
+            # Re-fetched on every in-place edit (since= tracks updated_at), so its
+            # latest parsed state simply overwrites the diagnostic each time.
+            parsed = parse_codex_review_state(comment.get("body"))
+            scan_state["codex_review_status"] = {
+                "comment_id": comment_id,
+                "updated_at": comment.get("updated_at"),
+                **(parsed or {"status": None}),
+            }
+            continue
+        if is_codex_actor(comment.get("user", {}).get("login")) and is_stale_receipt(comment.get("body"), pr.get("headRefOid")):
+            # Verdict for another commit: not about this head. Surface it only as a
+            # diagnostic so a resumed agent can see why no verdict was taken.
+            scan_state["stale_receipt_ids"].add(comment_id)
+            continue
         if (
             is_codex_actor(comment.get("user", {}).get("login"))
             and isinstance(comment_id, int)
@@ -547,6 +656,7 @@ def fetch_watch_state(
         has_no_issues_text(review.get("body")) for review in codex_reviews
     ) or bool(codex_pr_no_issues_reactions):
         scan_state["has_seen_no_issues"] = True
+        scan_state["verdict_head"] = head_sha
 
     if scan_state["has_seen_no_issues"]:
         terminal_state = "terminal-no-issues"
@@ -564,6 +674,10 @@ def fetch_watch_state(
         "new_codex_thread_comments": len(codex_thread_comments),
         "new_codex_reactions": len(codex_pr_no_issues_reactions),
         "codex_terminal_state": terminal_state,
+        # Diagnostic only (never a completion or activity signal): latest parsed
+        # state of the Codex status-summary comment, or None if not seen yet.
+        "codex_review_status": scan_state.get("codex_review_status"),
+        "stale_receipt_ids": sorted(scan_state["stale_receipt_ids"]),
         "has_actual_response": scan_state["has_seen_actual_response"],
         "has_seen_no_issues": scan_state["has_seen_no_issues"],
         "codex_issue_comments": codex_issue_comments,
@@ -622,6 +736,9 @@ def watch_mode(args: argparse.Namespace) -> int:
         "has_seen_actual_response": False,
         "has_seen_no_issues": False,
         "trigger_ack_state": args.trigger_ack_state,
+        "codex_review_status": None,
+        "stale_receipt_ids": set(),
+        "verdict_head": None,
     }
 
     while elapsed < args.max_total_wait:
@@ -723,6 +840,9 @@ def watch_mode(args: argparse.Namespace) -> int:
                         "trigger_ts": args.trigger_ts,
                         "trigger_comment_id": args.trigger_comment_id,
                         "cumulative_wait_seconds": elapsed,
+                        # Top level on EVERY verdict (also inside `state`), so the
+                        # agent reads one fixed path whichever branch ended the watch.
+                        "codex_review_status": state["codex_review_status"],
                         "state": state,
                     },
                     ensure_ascii=False,
@@ -737,10 +857,22 @@ def watch_mode(args: argparse.Namespace) -> int:
                 "trigger_ts": args.trigger_ts,
                 "trigger_comment_id": args.trigger_comment_id,
                 "cumulative_wait_seconds": elapsed,
+                # Diagnostic: lets the agent tell "Codex still running" from
+                # "Codex finished but posted nothing we recognize" on resume.
+                "codex_review_status": scan_state.get("codex_review_status"),
             },
             ensure_ascii=False,
         )
     )
+    return 0
+
+
+def ci_mode(args: argparse.Namespace) -> int:
+    """Print the PR head's CI state with the exact `classify_ci` rule `watch`
+    applies to `no_issues`, so a loop-entry "already clean" decision cannot drift
+    from the in-watch completion gate (SUCCESS/NONE = passes)."""
+    pr = gh_json(["pr", "view", str(args.pr_number), "--repo", f"{args.owner}/{args.repo}", "--json", "headRefOid,statusCheckRollup"])
+    print(json.dumps({"head_sha": pr.get("headRefOid"), "ci_state": classify_ci(pr.get("statusCheckRollup"))}))
     return 0
 
 
@@ -790,6 +922,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     watch.add_argument("--stats-path", default=str(DEFAULT_STATS_PATH))
     watch.set_defaults(func=watch_mode)
+
+    ci = subparsers.add_parser("ci", help="print the PR head CI state (SUCCESS|NONE|PENDING|FAILURE) once")
+    ci.add_argument("--owner", required=True)
+    ci.add_argument("--repo", required=True)
+    ci.add_argument("--pr-number", required=True, type=int)
+    ci.set_defaults(func=ci_mode)
 
     return parser
 

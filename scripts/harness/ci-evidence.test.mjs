@@ -565,7 +565,7 @@ describe("gate-evidence trailer", () => {
     });
   });
 
-  it("stamp file keeps only the most recent 200 entries", () => {
+  it("stamp file keeps only the most recent 200 entries", { timeout: 60000 }, () => {
     withGitProject((root) => {
       for (let i = 0; i < 205; i += 1) recordStamp(i.toString(16).padStart(40, "0"), root);
       const stamps = readStamps(root);

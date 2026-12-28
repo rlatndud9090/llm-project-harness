@@ -26,6 +26,40 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-28 v2.19.1 codex-status-comment-not-activity
+
+**배경.** Codex가 `@codex review` 트리거를 받으면 몇 초 안에(실측 +14초) "Codex Review Summary" 상태 요약 코멘트를 새로 달고,
+리뷰가 끝나면 그 코멘트를 제자리 수정한다. `pr-codex-loop` watch helper는 트리거 이후 생긴 Codex 봇 issue 코멘트를 전부 새 활동으로
+세었기 때문에, 첫 폴에서 거짓 `new_activity`로 에이전트를 깨웠다. 에이전트는 본문을 읽고 상태 표시라고 분석한 뒤 watch를 다시 걸었고,
+같은 트리거로 재시작하면 같은 코멘트로 또 깨어났다. 결정 기록은 `docs/provider/decisions.md` D-55.
+
+**변경.**
+- **watch helper(`skills/pr-codex-loop/scripts/pr_review_watch.py`).** 숨은 마커(`<!-- codex-pull-request-review-summary -->`,
+  `<!-- codex-review-state:`)로 상태 요약 코멘트를 식별해 새 활동·실제 응답(`has_actual_response`)·무이슈 판정에서 뺀다. 상태 JSON의
+  `code_review` 블록은 진단 필드 `codex_review_status`(`comment_id`·`updated_at`·`status`·`commit_sha`·`has_any_findings`·
+  `has_unresolved_findings`)로 verdict와 timeout 출력에 싣는다. 파싱은 예외를 내지 않는다(형식이 깨지면 `status: null`).
+  완료 조건은 그대로다(receipt의 무이슈 문구·리뷰·리액션 + CI). 모든 verdict(timeout 포함)가 최상위에 `codex_review_status`를 싣는다.
+  receipt는 `Reviewed commit`이 현재 head의 접두사일 때만 무이슈로 센다. 다른 커밋을 가리키는 receipt(겹친 옛 리뷰가 새 트리거 뒤에 끝난 경우)는
+  활동·응답·판정에서 빼고 진단 필드 `stale_receipt_ids`로만 남긴다(커밋을 적지 않은 receipt는 그대로 읽는다).
+  watch 도중 head가 바뀌면 이전 무이슈·응답 판정을 버린다(리뷰 안 된 push가 done되지 않게). 그 경우와 stale receipt만 온 경우는
+  같은 트리거로 재개하지 않고 재트리거한다(스킬 8단계·protocol §3.2).
+  새 읽기 전용 서브커맨드 `ci`는 PR head의 CI를 watch의 완료 판정과 같은 규칙(`classify_ci`)으로 한 번 판정한다.
+- **스킬 문서.** `pr-codex-loop`·`pr-codex-once`·protocol의 issue 코멘트 수집 jq가 상태 요약 코멘트를 뺀다. 두 메타 코멘트(상태 요약,
+  receipt `<!-- codex-review-receipt:v1 -->`)의 구조를 미리 적어, 열어서 분석하지 않게 했다.
+- **루프 진입 분기(`pr-codex-loop` 2단계 3, 처음 맞는 분기 하나).** 처리할 항목이 없으면 상태 요약을 상태만 투영해 읽고 ① `status`가
+  `running`(실측 진행 값만 인정)이고 `commit_sha`가 현재 head면 새 트리거 없이 상태 코멘트 `updated_at`을 기준 시각으로 watch에 들어간다
+  (`--trigger-comment-id 0 --trigger-ack-state pr-body-auto-review`, 중복 리뷰 방지 — 수동·자동 트리거 무관). ② 현재 head 대상 receipt
+  (`Reviewed commit`이 head의 접두사)가 있으면 `ci`로 CI를 확인해 `SUCCESS`/`NONE`일 때만 끝낸다. ③ 그 밖은 트리거. PR 본문 `+1`은
+  커밋을 특정하지 못해 push 뒤에도 남으므로 진입 시점의 clean 근거에서 뺐다(옛 진입 분기는 `+1`만으로 clean 처리해 리뷰 안 된 head를
+  끝낼 수 있었다). protocol의 `+1` 인정 범위는 `pr-body-auto-review` 기준 시각 이후의 `+1`(초기 자동리뷰, 진입 시 진행 중 리뷰 watch)로 맞췄다.
+  `pr-codex-once`도 같은 순서(진행 중 → 현재 head receipt → 그 밖)로 clean 정의를 하나로 맞췄고 👍는 보조 정보로만 쓴다.
+- **테스트.** `scripts/harness/pr-review-watch.test.mjs`가 gh 호출을 픽스처로 바꿔 helper를 돌린다(실측 PR 형태의 진행 중(`running`) 요약 → 완료 요약 +
+  receipt 순서가 `new_activity` 없이 `no_issues`로 끝나는지, `ci` 판정 등). 스킬 문서에 박힌 jq를 그대로 추출해 픽스처에 돌려 helper와 같은
+  판정인지도 검사한다. provider 테스트가 `python3`와 `jq`를 쓴다. 병렬 부하에서 5초 기본 제한에 걸리던 `ci-evidence` 스탬프 200개 테스트에
+  제한을 따로 줬다.
+
+**소비자 조치: 없음.**
+
 ## 2026-12-26 v2.19.0 local-first-ci-evidence-and-lph-new
 
 **배경.** 하네스 흐름은 push 전에 로컬 gate(check+lint+build+test)를 green으로 만드는데, 소비자 CI는 PR의 모든 push마다
