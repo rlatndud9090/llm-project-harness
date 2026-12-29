@@ -118,7 +118,9 @@ gate는 성공한 스텝의 출력을 `<step> ok` 요약으로 줄이고 실패�
 `commit-protocol`을 그대로 따른다(명시적 스테이징, `관련 문서:` 블록에 PRD/ADR 링크, Lore
 trailer, HEREDOC). 정본 `commit-protocol.md`는 이 컨텍스트에 아직 로드돼 있지 않을 때만
 읽는다 — 이미 읽었으면 재판독하지 않는다. 이 커밋이 작업 단위를 마무리하는 커밋이며, 최종 확정된 PRD/ADR status
-변경을 함께 담는다. 구현 중 브랜치에 남긴 중간 커밋이 있어도 무방하다.
+변경을 함께 담는다. 구현 중 브랜치에 남긴 중간 커밋이 있어도 무방하다. deep-interview 스펙
+(`interview-prd.md`·`interview-adr.md`)은 PRD/ADR과 함께 커밋하고, 남아 있는 `.interview-*-state.json`은 커밋하지
+않고 지운다(`deep-interview.md` S6). 3.5의 "작업 트리가 깨끗해야 한다"에도 이 파일을 남기지 않는다.
 
 ## Phase 3.5: base 동기화 (커밋 뒤, push 전)
 

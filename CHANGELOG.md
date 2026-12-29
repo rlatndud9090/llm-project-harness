@@ -26,6 +26,38 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-29 v2.20.0 bundled-deep-interview-force
+
+**배경.** prd-helper·adr-helper가 deep-interview 진입을 "판단해서"(v2.3.0) 하자 질문이 얕고 PRD·ADR이 대충 쓰인다는
+피드백이 많았다(사용자 보고). 인터뷰를 하네스로 흡수하되 원본의 모호도 측정·질문 선택 품질은 그대로 두라는 것이
+사용자 조건이다. 결정 기록은 `docs/provider/decisions.md` D-56.
+
+**변경.**
+- **번들 원본.** oh-my-claudecode `deep-interview` 5.26.0의 `SKILL.md`·`reference.md`·`spec-template.md`·`examples.md`와
+  MIT `LICENSE`를 `harness/vendor/omc-deep-interview/`에 바이트 그대로 실었다. `provenance.json`에 sha256을 고정하고
+  테스트가 대조한다(원본이 한 글자라도 바뀌면 실패).
+- **치환 목록.** 새 정본 `harness/protocols/deep-interview.md`가 OMC 전용 배관만 바꾼다(S1~S11): 임계값은 개인 옵션,
+  `explore`→내장 `Explore`, `state_write`→작업 단위의 `.interview-<stage>-state.json`, 스펙 경로
+  `.omc/specs/…`→`docs/raw/<type>/<slug>/interview-prd.md`·`interview-adr.md`, 실행 브리지 제거, 언어. 목록에 없는 문장은
+  원본이 이긴다. OMC 설치 여부와 상관없이 이 경로만 쓴다.
+- **개인 옵션.** `plugin.json` `userConfig`에 `deep_interview_force`(boolean, 기본 켜짐)와 `deep_interview_threshold`(기본 0.2)를
+  추가했다. 각 사용자가 `/config`에서 바꾼다. prd/adr-helper 어댑터가 `${user_config.…}` 치환 값으로 현재 설정을 안다.
+- **prd/adr-helper Phase 1.** 강제면 범위·명확도와 상관없이 항상 번들 인터뷰를 돌리고, 꺼져 있으면 예전 판단 규칙대로 하되
+  진입하면 번들 인터뷰를 쓴다. 스펙을 PRD/ADR로 옮기는 규칙은 `deep-interview.md` §3.
+- **승인 훅.** 새 PreToolUse(Bash) 훅 `claude-interview-guard.mjs`가 강제 모드의 사전 승인(`harness:approve`, `--final` 아님)을
+  가로채 `interview-prd.md`(`--adr`면 `interview-adr.md`도)의 원본 `## Metadata`·transcript를 구조 검사하고, 없거나 맞지 않으면
+  막는다. `--transport one-shot`(무인 위임)과 옵션 꺼짐은 면제. one-shot은 인터뷰를 돌리지 않는다.
+- **문서.** AGENTS.md·harness/README.md의 `$deep-interview` 안내를 "prd/adr는 번들본, 그 밖은 선택적 외부 가속기"로 정리했다.
+
+- **리뷰 반영(같은 버전).** 독립 리뷰·적대 검증으로 확인된 지적을 고쳤다: one-shot 진입 면제를 helper 쪽에도 명시,
+  S9를 원본 `<Do_Not_Use_When>` 진입 거부 항목 전체로 확장, 원본 "채점은 opus"를 바꾸던 문장 제거(S11로 원본보다 약하지 않게),
+  S5 조회 의무 수준 복원, 상태 파일 수명주기를 원본처럼(비활성 표시 후 사전 승인 뒤 삭제), 재진입 규칙, 스펙→PRD 항목별 매핑.
+  훅은 이번 명령이 실제로 전환하는 문서의 스펙만 검사하고(나중에 ADR만 붙이는 경우), `cat approve.mjs` 같은 읽기를 승인으로
+  오인하지 않으며, `2>&1`·`&`·주석 같은 셸 문법으로 우회되지 않는다. 임계값 하한은 0.1(원본 빠른 종료와 충돌 방지).
+
+**소비자 조치: 없음.** 강제가 싫은 사용자는 `/config`에서 lph "PRD·ADR deep-interview 강제"를 끈다. 업데이트 시점에
+PRD가 아직 `review`인 진행 중 단위는 사전 승인 전에 인터뷰가 필요하다(또는 그 사용자가 옵션을 끈다).
+
 ## 2026-12-28 v2.19.2 codex-status-json-or-verdict
 
 **배경.** v2.19.1은 Codex 상태 요약 코멘트를 활동에서 빼고 판정에도 쓰지 않았다. 그런데 그 JSON에는 리뷰한 커밋과

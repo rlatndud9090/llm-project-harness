@@ -59,8 +59,9 @@ description: "확정된 작은 작업 단위를 kickoff부터 PR 리뷰 수렴�
 구간에서는 묻지 않는다 — 승인은 포괄 위임으로 자동 부여된다). **하위 단계 스킬이 핸드오프에서
 `AskUserQuestion`으로 끝내는 "단계 핸드오프 종료" 규약은 무인 구간에서 적용하지 않는다** —
 one-shot이 다음 단계로 자동 체이닝하므로, 하위 스킬의 핸드오프 질문을 정지 조건으로 오인해
-멈추지 않는다(멈춤은 정본 "정지 조건"에서만). 이래야 background 무인 세션이 사람 없는 Needs
-input으로 wedge되지 않는다.
+멈추지 않는다(멈춤은 정본 "정지 조건"에서만). 같은 이유로 **하위 `$prd-helper`/`$adr-helper`의
+deep-interview는 개인 옵션이 강제여도 돌리지 않는다**(정본 Phase 2). 이래야 background 무인 세션이 사람
+없는 Needs input으로 wedge되지 않는다.
 
 ## Claude Code — agents 화면 세션 제목 (필수)
 

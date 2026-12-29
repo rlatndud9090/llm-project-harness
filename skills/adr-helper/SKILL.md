@@ -12,7 +12,7 @@ description: "PRD에서 ADR이 필요하다고 결론났을 때 아키텍처 결
 
 1. `${CLAUDE_PLUGIN_ROOT}/harness/protocols/adr-helper.md`를 읽는다.
 2. **진입 즉시 `state.md`의 `stage`를 `adr-draft`로 올린다** — 그래야 `adr.md` 편집 잠금이 풀린다(그 전에는 런타임 가드와 `harness:check`가 막는다).
-3. 결정 선택지와 제약을 끌어낸다(`$deep-interview`가 있으면 그 스킬을 우선 사용하고, 없으면 현재 런타임의 구조화 질문 도구를 우선 사용하며 그마저 없을 때만 명시 질문).
+3. 결정 선택지와 제약을 번들 deep-interview(stage `adr`)로 끌어낸다 — 아래 "deep-interview 설정"의 강제 값이 켜져 있으면 **항상**, 꺼져 있으면 프로토콜 Phase 1 판단대로.
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 선택지별 트레이드오프를 조사한다.
 5. `${CLAUDE_PLUGIN_ROOT}/harness/roles/architect.md`로 결정/선택지/선택 근거/결과/검증을 `adr.md`에 작성하고(결정이 여럿이면 `### 결정 N.` 번호를 붙이고, 일부만 대체하면 `supersedes: "../<slug>/adr.md#결정-N"`; 결정을 supersede하면 그 결정을 인용한 지식 불변식이 K5로 재판정 대상이 된다. 지식 마커가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순 점검), 초안이 서면 `stage`를 `adr-review`로 갱신한다.
    화면 결정이 걸려 있으면 `notes.md`에 이미 정한 디자인 결정을 흡수하고, 안 정한 것만 `$design-pick`으로 받은 뒤 통합 사전 승인으로 간다(프로토콜 Phase 3.5).
@@ -31,12 +31,17 @@ frontmatter 편집 금지 — `harness:approve --adr`가 PRD `review`→`pre-app
 `proposed`→`pre-accepted`를 원자적으로 함께 기록). 결정 방향을 논의한 대화는 사전 승인이 아니다.
 모호하면 PRD `review`, ADR `proposed`로 둔다.
 
-## 질문 도구
+## deep-interview 설정 (개인 옵션 — 로드 시 치환된 값)
 
-- `$deep-interview`가 설치돼 있으면 그 스킬을 먼저 사용한다.
-- 질문 transport는 deep-interview 내부에서 현재 surface에 맞게 선택한다.
-- `$deep-interview`가 없을 때만 현재 런타임의 구조화 질문 도구로 직접 fallback한다.
-- 구조화 질문 도구도 없을 때만 간결한 명시 질문으로 fallback한다.
+- 강제: `${user_config.deep_interview_force}` (`true` = 강제, `false` = 판단. 비어 있거나 `${…}` 문자열이 그대로 보이면 기본값 = 강제). 모델이 이 값을 바꾸거나 무시하지 않는다.
+- 임계값: `${user_config.deep_interview_threshold}` (비었거나 0<값<1이 아니면 `0.2`).
+- 정본 `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md`를 읽고, 그것이 가리키는
+  `${CLAUDE_PLUGIN_ROOT}/harness/vendor/omc-deep-interview/SKILL.md`를 **처음부터 끝까지** 읽어 stage `adr`로 진행한다.
+  원본 문장대로 하고 요약·의역·"개선"을 하지 않는다. OMC의 `/deep-interview` 스킬을 따로 부르지 않는다(같은 원본이 번들돼 있다).
+- 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-adr.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
+  이미 유효한 스펙이 있으면 처음부터 다시 하지 않는다(재진입 규칙). 사전 승인이 끝나면 `.interview-adr-state.json`을 지운다(커밋하지 않는다).
+- **`$one-shot` 무인 구간에서는 옵션과 관계없이 인터뷰를 돌리지 않는다**(`one-shot.md` Phase 2). 남은 모호함은 `## 열린 질문`에 둔다.
+- 질문 transport는 원본대로 `AskUserQuestion`을 쓴다.
 
 ## Claude Code 실행 (선택)
 
@@ -58,7 +63,7 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
 - 계획이 되돌리기 어려운 결정(데이터 계약·아키텍처·외부 노출)을 담으면, 사전 승인을 묻기 직전 검토
   한 번만 `reviewer`를 `effort: xhigh`로 돌린다(세션 전체를 올리지 않는다). 인터뷰 왕복에는 필요 없다.
   기준: `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md` §3.
-- `$deep-interview`가 설치돼 있으면 그 스킬을 먼저 쓰고, 없을 때만 `AskUserQuestion`을 기본 질문 도구로 쓴다.
+- 인터뷰는 위 "deep-interview 설정"을 따른다. 인터뷰 밖의 단발 확인만 `AskUserQuestion`으로 한다.
 
 ## Claude Code — 단계 핸드오프 종료 (필수)
 

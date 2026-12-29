@@ -144,6 +144,7 @@ CI 기본 정책(local-first)은 로컬 gate 증거가 맞으면 `harness:check`
 ```sh
 git add docs/raw/feature/data-contract/prd.md
 git add docs/raw/feature/data-contract/adr.md
+git add docs/raw/feature/data-contract/interview-prd.md   # deep-interview 스펙(있으면). .interview-*-state.json은 커밋하지 않고 지운다
 git add src/domain/dataTypes.ts
 git add src/domain/dataTypes.test.ts
 ```

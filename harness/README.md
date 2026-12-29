@@ -15,8 +15,10 @@ composite action으로 소비된다 — 소비 저장소에 `.harness` 심볼릭
 - 작업 단위, 브랜치 정책, PRD/ADR 승인 정책은 소비 프로젝트가 하네스를 사용할 때
   적용한다. 하네스 저장소 자체에 같은 정책을 강제하지 않는다.
 - 프로토콜 본문의 `$skill-name`은 "그 하네스 skill을 호출하라"는 표시다(플러그인에서는
-  namespace `/lph:skill-name` 또는 Skill 도구). `$deep-interview`, `$ralph`,
-  `$ralplan`, `/team`은 하네스가 배포하지 않는 선택적 외부 가속기다. 프로토콜이
+  namespace `/lph:skill-name` 또는 Skill 도구). `$prd-helper`·`$adr-helper`의 인터뷰는
+  하네스에 번들된 deep-interview(`protocols/deep-interview.md` + `vendor/omc-deep-interview/`
+  원본 사본, 개인 옵션 `deep_interview_force`로 강제 기본)를 쓴다. 그 밖의 `$deep-interview`, `$ralph`,
+  `$ralplan`, `/team`은 하네스가 스킬로 배포하지 않는 선택적 외부 가속기다. 프로토콜이
   `$deep-interview`를 명시할 때는 그 스킬을 최우선으로 사용하고, 질문 transport는
   deep-interview 내부에서 현재 surface에 맞게 선택한다. `$deep-interview`가 없을
   때만 현재 런타임의 구조화 질문 도구로 직접 fallback하고, 그마저 없을 때만 간결한
@@ -25,6 +27,8 @@ composite action으로 소비된다 — 소비 저장소에 `.harness` 심볼릭
 
 ## 템플릿
 
+- `vendor/omc-deep-interview/` — prd/adr 인터뷰가 쓰는 oh-my-claudecode deep-interview 원본의 바이트 동일 사본(MIT,
+  `provenance.json`에 버전·sha256 고정, 테스트가 대조). 고치지 않는다 — 하네스 조정은 `protocols/deep-interview.md` 치환 목록에만 둔다
 - `templates/raw/` — raw PRD/ADR/bugfix/notes starter templates
 - `templates/design/shell/` — `$design-pick` 페이지의 고정 셸(공통 CSS·제출 패널·스크립트, 골격·디자인 각별
   조각). 에이전트는 이걸 읽지 않고 짧은 내용 파일만 쓰며, 제출 서버 `scripts/harness/design-pick.mjs`가 둘을 조립한다

@@ -101,7 +101,9 @@ if (date > today()) {
 // stays trustworthy for a human auditor. Two labels mark approvals granted from an
 // explicit user command rather than a per-gate AskUserQuestion answer:
 //   - `one-shot`: AUTO-GRANTED from a user's blanket delegation ($one-shot) covering
-//     the whole pipeline (both pre-approval and final).
+//     the whole pipeline (both pre-approval and final). Valid ONLY inside a real
+//     $one-shot run — it also exempts the deep-interview guard, so attaching it to get
+//     past that guard is approval forgery (D-17 class).
 //   - `make-pr`: the FINAL approval, authorized by the user explicitly invoking
 //     $make-pr — the invocation itself IS the final-confirm intent, so $make-pr does
 //     not re-ask. It only ever pairs with --final.

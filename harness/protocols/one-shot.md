@@ -83,6 +83,10 @@ npm run harness:approve -- --unit docs/raw/feature/<slug> --quote "<사용자의
 - **ADR 필요:** `$adr-helper` 정본으로 ADR을 `proposed`까지 작성한 뒤, PRD·ADR **통합 사전
   승인**을 `--adr --transport one-shot`으로 자동 부여한다.
 
+deep-interview는 돌리지 않는다. 개인 옵션 `deep_interview_force`가 켜져 있어도 같다 — 포괄 위임이라 물을 사람이
+없다. 인터뷰 대신 위임 발화와 kickoff 컨텍스트로 PRD/ADR을 쓰고, 남은 모호함은 `## 열린 질문`에 남긴다. 승인 훅은
+`--transport one-shot` 사전 승인을 면제한다(`deep-interview.md` §4).
+
 화면 결정이 나오면 `$design-pick`의 서버를 띄우지 않는다(제출할 사람이 없어 세션이 멈춘다). 기존 화면 패턴으로
 풀리면 그대로 진행하고 `notes.md`에 이유 1줄을 남기며, 배치가 실제로 다투면 정지 조건으로 본다. 구현 중에도 같다.
 

@@ -1,7 +1,7 @@
 {
   "name": "lph",
   "displayName": "LLM Project Harness",
-  "version": "2.19.2",
+  "version": "2.20.0",
   "description": "Claude Code plugin that enforces a shared PRD/ADR, raw/wiki, approval-gate, and commit workflow across product repositories. Activate a repo by dropping a .harness.json flag (run /lph-init).",
   "author": {
     "name": "LLM Project Harness",
@@ -18,5 +18,21 @@
     "approval-gate",
     "wiki",
     "commit-protocol"
-  ]
+  ],
+  "userConfig": {
+    "deep_interview_force": {
+      "type": "boolean",
+      "title": "PRD·ADR deep-interview 강제",
+      "description": "켜면 prd-helper·adr-helper의 의견 수집이 항상 번들 deep-interview로 진행되고, 인터뷰 스펙(interview-prd.md/interview-adr.md)이 없으면 사전 승인이 막힙니다. 끄면 범위·명확도를 보고 진입 여부를 판단합니다.",
+      "default": true
+    },
+    "deep_interview_threshold": {
+      "type": "number",
+      "title": "deep-interview 모호도 임계값",
+      "description": "인터뷰를 끝내도 되는 모호도 상한(0~1). 원본 기본값 0.2. 낮을수록 더 오래 파고듭니다.",
+      "default": 0.2,
+      "min": 0.1,
+      "max": 0.5
+    }
+  }
 }

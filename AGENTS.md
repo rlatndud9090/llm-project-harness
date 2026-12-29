@@ -127,8 +127,14 @@ pointer, not a shell variable, and the name always matches a shipped skill
 adapter. Load-bearing handoffs name the skill in plain language too, so the
 marker is never the only signal.
 
-`$deep-interview`, `$ralph`, `$ralplan`, and `/team` are OPTIONAL external
-accelerators (oh-my-claudecode / OMX); this harness does not ship them. When a
+`$prd-helper` and `$adr-helper` run the BUNDLED deep-interview
+(`harness/protocols/deep-interview.md` over a byte-identical, sha256-pinned copy
+of the oh-my-claudecode original in `harness/vendor/omc-deep-interview/`; whether
+it is forced is each user's plugin option `deep_interview_force`, default on).
+Never edit the vendored files — adapt only through the overlay's substitution list.
+
+Elsewhere, `$deep-interview`, `$ralph`, `$ralplan`, and `/team` are OPTIONAL external
+accelerators (oh-my-claudecode / OMX); this harness does not ship them as skills. When a
 protocol explicitly uses `$deep-interview`, prefer that skill first when it is
 installed; deep-interview itself is responsible for choosing the current
 surface's structured question path and falling back safely when needed. If

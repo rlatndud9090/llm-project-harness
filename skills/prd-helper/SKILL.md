@@ -10,7 +10,7 @@ description: "PRD를 인터뷰·리서치·리뷰로 함께 작성할 때 사용
 ## 실행 순서
 
 1. `${CLAUDE_PLUGIN_ROOT}/harness/protocols/prd-helper.md`를 읽는다.
-2. 사용자 의견과 결정 경계를 수집한다(`$deep-interview`가 있으면 그 스킬을 우선 사용하고, 없으면 현재 런타임의 구조화 질문 도구를 우선 사용하며 그마저 없을 때만 명시 질문).
+2. 사용자 의견과 결정 경계를 번들 deep-interview로 수집한다 — 아래 "deep-interview 설정"의 강제 값이 켜져 있으면 **항상**, 꺼져 있으면 프로토콜 Phase 1 판단대로.
 3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 레퍼런스/선행 사례를 모은다(출처는 notes에). 지식 마커(`lph-knowledge: 1`)가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순되는 요구가 없는지 점검한다(넛지).
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/prd-writer.md`로 PRD 초안을 작성한다.
    배치나 흐름이 다투고 화면을 봐야 요구가 정해지면, 언제든 `$design-pick`을 불러 정하고 `notes.md`에 남긴다(화면 배치만으로는 ADR 사유가 아니다).
@@ -37,12 +37,17 @@ PRD는 한국어로 작성하고 `review` 상태로 둔다. **`adr.md`는 절대
 "이렇게 하려고 했어" 같은 의도·아이디어 발화는 사전 승인이 아니다. 모호하면 `review`로 둔 채 다시
 확인한다. `review`로 올릴 때 `state.md`의 `stage`/`prd_status`를 갱신한다.
 
-## 질문 도구
+## deep-interview 설정 (개인 옵션 — 로드 시 치환된 값)
 
-- `$deep-interview`가 설치돼 있으면 그 스킬을 먼저 사용한다.
-- 질문 transport는 deep-interview 내부에서 현재 surface에 맞게 선택한다.
-- `$deep-interview`가 없을 때만 현재 런타임의 구조화 질문 도구로 직접 fallback한다.
-- 구조화 질문 도구도 없을 때만 간결한 명시 질문으로 fallback한다.
+- 강제: `${user_config.deep_interview_force}` (`true` = 강제, `false` = 판단. 비어 있거나 `${…}` 문자열이 그대로 보이면 기본값 = 강제). 모델이 이 값을 바꾸거나 무시하지 않는다.
+- 임계값: `${user_config.deep_interview_threshold}` (비었거나 0<값<1이 아니면 `0.2`).
+- 정본 `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md`를 읽고, 그것이 가리키는
+  `${CLAUDE_PLUGIN_ROOT}/harness/vendor/omc-deep-interview/SKILL.md`를 **처음부터 끝까지** 읽어 stage `prd`로 진행한다.
+  원본 문장대로 하고 요약·의역·"개선"을 하지 않는다. OMC의 `/deep-interview` 스킬을 따로 부르지 않는다(같은 원본이 번들돼 있다).
+- 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-prd.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
+  이미 유효한 스펙이 있으면 처음부터 다시 하지 않는다(재진입 규칙). 사전 승인이 끝나면 `.interview-prd-state.json`을 지운다(커밋하지 않는다).
+- **`$one-shot` 무인 구간에서는 옵션과 관계없이 인터뷰를 돌리지 않는다**(`one-shot.md` Phase 2). 남은 모호함은 `## 열린 질문`에 둔다.
+- 질문 transport는 원본대로 `AskUserQuestion`을 쓴다.
 
 ## Claude Code 실행 (선택)
 
@@ -68,7 +73,7 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
 - 계획이 되돌리기 어려운 결정(데이터 계약·아키텍처·외부 노출)을 담으면, 사전 승인을 묻기 직전 검토
   한 번만 `reviewer`를 `effort: xhigh`로 돌린다(세션 전체를 올리지 않는다). 인터뷰 왕복에는 필요 없다.
   기준: `${CLAUDE_PLUGIN_ROOT}/harness/guides/model-routing.md` §3.
-- `$deep-interview`가 설치돼 있으면 그 스킬을 먼저 쓰고, 없을 때만 `AskUserQuestion`을 기본 질문 도구로 쓴다.
+- 인터뷰는 위 "deep-interview 설정"을 따른다. 인터뷰 밖의 단발 확인만 `AskUserQuestion`으로 한다.
 
 ## Claude Code — 단계 핸드오프 종료 (필수)
 

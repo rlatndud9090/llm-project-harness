@@ -1,0 +1,16 @@
+{
+  "upstream": "oh-my-claudecode",
+  "upstreamRepository": "https://github.com/Yeachan-Heo/oh-my-claudecode",
+  "upstreamVersion": "5.26.0",
+  "upstreamPath": "skills/deep-interview/",
+  "license": "MIT",
+  "vendoredAt": "2026-12-29",
+  "policy": "Files listed here are byte-identical copies of upstream. Never edit them; all harness adaptation lives in harness/protocols/deep-interview.md. To re-sync, copy the new upstream files verbatim, update upstreamVersion and every sha256, and re-review the overlay's substitution list against the new text.",
+  "files": {
+    "SKILL.md": "a139bbbc440b2d196f5901cbc598c8f2a35500327558c89c107ea5a336dfe18d",
+    "reference.md": "1fe373b26ae1ae5b91997d7f9f509ef6e04088e19581835c0ce2bb6aae131f72",
+    "spec-template.md": "e46195179c54ff965857aebb830432cfe9d6630a8c0b4c551fce1e2b3b4ba6ab",
+    "examples.md": "1b523b1b6765f3e95bef27c2f42c98dddf444963fead0c53c9905ecb3a5090ff",
+    "LICENSE": "99d50efd31841ba815a35669e83d7a1a2515e64648501a70eb82cc5c55c068f2"
+  }
+}
