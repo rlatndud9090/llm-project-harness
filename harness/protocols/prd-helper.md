@@ -43,8 +43,15 @@ PRD는 한국어로 작성한다. branch name, file path, command, TypeScript id
 ### Phase 1: 의견 수집 (deep-interview — 개인 옵션으로 강제 / 판단)
 
 인터뷰는 하네스에 번들된 deep-interview다(정본 `deep-interview.md` — oh-my-claudecode 원본을 바이트 그대로 싣고
-OMC 전용 배관만 치환한다). OMC 설치 여부와 상관없이 이것을 쓴다. 진입 방식은 사용자 개인 옵션
-`deep_interview_force`(플러그인 `userConfig`, 기본 켜짐)가 정한다. 어댑터가 현재 값을 알려 준다.
+OMC 전용 배관만 치환한다). OMC 설치 여부와 상관없이 이것을 쓴다. 진입 방식은 이 단계의 **유효 모드**가 정한다:
+호출 인자 `--deep on|off`가 있으면 그것(이 작업 단위의 PRD 단계에서만 전역 옵션을 뒤집는다 — 진입 즉시 `state.md`에
+`deep_interview_prd`로 기록), 없으면 `state.md`에 이미 기록된 `deep_interview_prd`, 그것도 없으면 사용자 개인 옵션
+`deep_interview_force`(플러그인 `userConfig`, 기본 켜짐)다. 어댑터가 현재 값을 알려 준다. 기록·범위·누가 쓰는지는
+`deep-interview.md` §4 "실행별 오버라이드"를 따른다.
+
+- **`--deep on`**: 아래 "강제"와 같다(전역이 꺼져 있어도 승인 훅이 `interview-prd.md`를 검사한다).
+- **`--deep off`**: deep-interview로 들어가지 않는다. 아래 "판단"의 좁고 명확한 경로처럼 남은 몇 가지만 구조화 질문
+  도구로 확인하고 PRD를 쓴다. 승인 훅은 이 PRD 단계의 스펙을 요구하지 않는다.
 
 - **강제(켜짐, 기본)**: 범위·명확도와 상관없이 **항상** `deep-interview.md`를 stage `prd`로 진행한다. "이미 명확해
   보인다"는 판단으로 건너뛰지 않는다. 정말 명확하면 원본의 "모든 차원 0.9+ → 스펙 생성" 규칙이 짧게 끝낸다.
@@ -164,6 +171,10 @@ PRD의 `## ADR 필요 여부` 섹션에서 구조/데이터/엔진/의존성 같
   `prd-review`로 둔 채 다음 스킬로 `$adr-helper`를 안내한다. `adr.md`는 스켈레톤 그대로 둔다. 안내는
   구조화 질문으로 하고, 질문 앞에는 아래 "질문 직전 PRD 브리핑"을 쓴다. 선택지와 각 선택 뒤 동작:
   - **ADR 작성으로 진행** → `$adr-helper`로 넘어간다(`stage`를 `adr-draft`로 올리는 것은 그 스킬의 몫이다).
+  - **ADR 작성으로 진행 (전역 옵션의 반대 모드)** → 전역 `deep_interview_force`가 켜져 있으면 "ADR 작성으로 진행
+    (deep interview 없이)"로 보이고 `$adr-helper --deep off`로, 꺼져 있으면 "ADR 작성으로 진행 (deep interview로)"로
+    보이고 `$adr-helper --deep on`으로 넘어간다(`deep-interview.md` §4 "핸드오프 선택지"). PRD 단계의 오버라이드와
+    상관없이 전역 값 기준으로 정한다.
   - **PRD 먼저 고치기** → PRD `review`·`stage` `prd-review`를 그대로 두고 수정 요청을 받는다. 반영한 뒤 Phase 4
     확인과 `harness:check`를 거쳐 다시 묻는다. 수정으로 ADR 필요 판정이 "불필요"로 바뀌면 아래 "필요 없으면"
     분기(PRD 단독 사전 승인)로 옮긴다.

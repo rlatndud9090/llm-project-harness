@@ -54,7 +54,14 @@ ADR 필요 여부는 이미 결론났으니 여기서 다시 뒤집지 않는다
 ### Phase 1: 의견 수집 (deep-interview — 개인 옵션으로 강제 / 판단)
 
 인터뷰는 `$prd-helper`와 같은 번들 deep-interview(정본 `deep-interview.md`)를 stage `adr`로 쓴다. 진입 방식은
-개인 옵션 `deep_interview_force`(기본 켜짐)가 정하고, 어댑터가 현재 값을 알려 준다.
+이 단계의 **유효 모드**가 정한다: 호출 인자 `--deep on|off`가 있으면 그것(이 작업 단위의 ADR 단계에서만 전역 옵션을
+뒤집는다 — 진입 즉시 `state.md`에 `deep_interview_adr`로 기록), 없으면 `state.md`에 이미 기록된 `deep_interview_adr`,
+그것도 없으면 개인 옵션 `deep_interview_force`(기본 켜짐)다. 어댑터가 현재 값을 알려 준다. PRD 단계의
+`deep_interview_prd`는 ADR 단계에 번지지 않는다. 기록·범위는 `deep-interview.md` §4 "실행별 오버라이드"를 따른다.
+
+- **`--deep on`**: 아래 "강제"와 같다(전역이 꺼져 있어도 승인 훅이 `interview-adr.md`를 검사한다).
+- **`--deep off`**: deep-interview로 들어가지 않는다. 구조화 질문 도구로 한두 번 확인해 ADR을 쓴다. 승인 훅은 이 ADR
+  단계의 스펙을 요구하지 않는다(PRD가 함께 전환되면 PRD 쪽은 PRD 단계의 유효 모드대로 검사한다).
 
 - **강제(켜짐, 기본)**: 결정의 크기와 상관없이 **항상** `deep-interview.md`를 stage `adr`로 진행한다. 초기 아이디어는
   PRD의 `## ADR 필요 여부`에 적힌 결정 항목이다(`deep-interview.md` S3). PRD 인터뷰(`interview-prd.md`)에서 이미

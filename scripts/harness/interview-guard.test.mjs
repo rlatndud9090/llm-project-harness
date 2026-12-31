@@ -10,7 +10,9 @@ import {
   DEEP_INTERVIEW_THRESHOLD_DEFAULT,
   DEEP_INTERVIEW_THRESHOLD_MIN,
   findApproveInvocation,
+  parseDeepOverride,
   resolveInterviewOptions,
+  resolveStageForce,
   validateInterviewSpec,
 } from "./interview-lib.mjs";
 
@@ -109,6 +111,36 @@ describe("deep-interview plugin options", () => {
     expect(resolveInterviewOptions({ CLAUDE_PLUGIN_OPTION_DEEP_INTERVIEW_THRESHOLD: "0.1" }).threshold).toBe(0.1);
     for (const bad of ["abc", "0", "1", "-0.2", "5", "0.05"]) {
       expect(resolveInterviewOptions({ CLAUDE_PLUGIN_OPTION_DEEP_INTERVIEW_THRESHOLD: bad }).threshold).toBe(0.2);
+    }
+  });
+});
+
+describe("per-run --deep override", () => {
+  it("parses on/off spellings and treats anything else as no override", () => {
+    for (const on of ["on", "ON", "true", "1", "yes", '"on"']) expect(parseDeepOverride(on)).toBe(true);
+    for (const off of ["off", "false", "0", "no", "'off'"]) expect(parseDeepOverride(off)).toBe(false);
+    for (const none of [undefined, null, "", "maybe", "of"]) expect(parseDeepOverride(none)).toBe(null);
+  });
+
+  it("overrides the global option for its own stage only", () => {
+    const state = { deep_interview_prd: "off", deep_interview_adr: "on" };
+    expect(resolveStageForce(true, state, "prd")).toBe(false);
+    expect(resolveStageForce(false, state, "adr")).toBe(true);
+    expect(resolveStageForce(true, { deep_interview_prd: "off" }, "adr")).toBe(true);
+    expect(resolveStageForce(false, null, "prd")).toBe(false);
+  });
+
+  it("is referenced by both helper adapters and offered at both handoffs", () => {
+    for (const skill of ["prd-helper", "adr-helper"]) {
+      const body = fs.readFileSync(path.join(repoRoot, "skills", skill, "SKILL.md"), "utf8");
+      expect(body).toContain("--deep");
+      expect(body).toContain(skill === "prd-helper" ? "deep_interview_prd" : "deep_interview_adr");
+    }
+    // kickoff → $prd-helper and $prd-helper → $adr-helper handoffs offer the opposite-of-global option.
+    for (const skill of ["kickoff", "prd-helper"]) {
+      const body = fs.readFileSync(path.join(repoRoot, "skills", skill, "SKILL.md"), "utf8");
+      expect(body).toContain("${user_config.deep_interview_force}");
+      expect(body).toContain("deep interview 없이");
     }
   });
 });
@@ -279,6 +311,32 @@ describe("claude-interview-guard (end to end)", () => {
       expect(runGuard(root, `${approve} --transport one-shot`).status).toBe(0);
       expect(runGuard(root, "npm run harness:check").status).toBe(0);
       expect(runGuard(root, 'npm run harness:approve -- --unit docs/raw/bugfix/x --quote "ok"').status).toBe(0);
+    });
+  });
+
+  it("honours a per-run override recorded in state.md, per stage", () => {
+    withUnit((root, unit) => {
+      const state = (fields) => fs.writeFileSync(path.join(unit, "state.md"), `---\nstage: prd-review\n${fields}---\n`);
+      // --deep off on this PRD run: forced globally, yet no spec needed for the PRD.
+      state("deep_interview_prd: off\n");
+      expect(runGuard(root, approve).status).toBe(0);
+      // ...but the override is per stage: the ADR still follows the global option.
+      const withAdr = runGuard(root, `${approve} --adr`);
+      expect(withAdr.status).toBe(2);
+      expect(withAdr.stderr).toContain("interview-adr.md");
+      expect(withAdr.stderr).not.toContain("interview-prd.md");
+      // --deep on with the global option off: enforced for that stage, and the message says why.
+      state("deep_interview_prd: on\n");
+      const forced = runGuard(root, approve, { CLAUDE_PLUGIN_OPTION_DEEP_INTERVIEW_FORCE: "false" });
+      expect(forced.status).toBe(2);
+      expect(forced.stderr).toContain("deep_interview_prd=on");
+      fs.writeFileSync(path.join(unit, "interview-prd.md"), spec());
+      expect(runGuard(root, approve, { CLAUDE_PLUGIN_OPTION_DEEP_INTERVIEW_FORCE: "false" }).status).toBe(0);
+      // An unrecognized value is no override: the global option applies.
+      fs.rmSync(path.join(unit, "interview-prd.md"));
+      state("deep_interview_prd: maybe\n");
+      expect(runGuard(root, approve).status).toBe(2);
+      expect(runGuard(root, approve, { CLAUDE_PLUGIN_OPTION_DEEP_INTERVIEW_FORCE: "false" }).status).toBe(0);
     });
   });
 

@@ -26,6 +26,29 @@
 `.claude-plugin/plugin.json`·`.claude-plugin/marketplace.json`)의 version을 함께 올리고, `harness/reconcile.md`
 맨 위에 그 버전 항목을 추가한다(조치 없으면 `- (없음)`; provider `harness:check`가 현재 버전 항목을 강제).
 
+## 2026-12-31 v2.21.0 deep-interview-per-run-override
+
+**배경.** 강제 옵션(v2.20.0)이 켜져 있으면 작은 작업도 매번 인터뷰를 거쳐야 하고, 반대로 꺼 둔 사용자는 큰 작업에서만
+인터뷰를 켜고 싶어 한다. 전역 옵션을 바꾸지 않고 한 번만 뒤집는 길이 필요하다는 사용자 요청. 결정 기록은
+`docs/provider/decisions.md` D-57.
+
+**변경.**
+- **`--deep on|off` 인자.** `$prd-helper`·`$adr-helper`가 이번 실행에만 전역 `deep_interview_force`를 뒤집는 인자를
+  받는다. `on`은 강제와 같고, `off`는 deep-interview로 들어가지 않고 남은 것만 구조화 질문으로 확인한다. 적용 범위는 그
+  작업 단위의 그 단계 하나다(PRD의 `off`는 ADR에 번지지 않는다). 진입 즉시 `state.md` frontmatter
+  `deep_interview_prd`/`deep_interview_adr`에 기록하고 단계 로그에 한 줄 남기며, 재진입 때 인자가 없으면 기록을 이어 쓴다.
+- **핸드오프 선택지.** kickoff 뒤 "PRD 작성으로 넘어갈까요?"와 PRD의 ADR 필요 판정 뒤 "`$adr-helper`로 넘어갈까요?"
+  질문에 전역 옵션의 반대 모드 선택지를 하나 더 둔다. 강제가 켜져 있으면 "… 진행 (deep interview 없이)"(`--deep off`),
+  꺼져 있으면 "… 진행 (deep interview로)"(`--deep on`).
+- **승인 훅.** `claude-interview-guard.mjs`가 강제 여부를 단계마다 정한다 — 그 단계의 `state.md` 오버라이드, 없으면 전역
+  옵션. 그래서 `--deep off`로 쓴 PRD는 스펙 없이 사전 승인을 통과하고, `--deep on`이면 전역이 꺼져 있어도 스펙을 검사한다.
+  차단 메시지는 무엇 때문에 강제됐는지(전역 옵션/이번 실행 오버라이드)와 막혔을 때 할 일을 알려 준다.
+- **막혔을 때.** 사전 승인이 막히면 막힌 단계마다 "지금 deep interview 진행 / 이 단계는 없이 / 나중에"를 묻고, "없이"를
+  고르면 지금 스킬이 그 단계 키를 쓰고 다시 승인한다. `$adr-helper` 통합 승인에서 PRD 단계가 막히면 `$adr-helper`가
+  `deep_interview_prd`를 쓴다(`$prd-helper`로 되감지 않음 — 독립 리뷰 반영).
+
+**소비자 조치: 없음.** 마켓플레이스 갱신으로 자동 반영. 기존 작업 단위는 `state.md`에 키가 없으므로 예전처럼 전역 옵션을 따른다.
+
 ## 2026-12-29 v2.20.0 bundled-deep-interview-force
 
 **배경.** prd-helper·adr-helper가 deep-interview 진입을 "판단해서"(v2.3.0) 하자 질문이 얕고 PRD·ADR이 대충 쓰인다는

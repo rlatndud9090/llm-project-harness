@@ -130,7 +130,9 @@ marker is never the only signal.
 `$prd-helper` and `$adr-helper` run the BUNDLED deep-interview
 (`harness/protocols/deep-interview.md` over a byte-identical, sha256-pinned copy
 of the oh-my-claudecode original in `harness/vendor/omc-deep-interview/`; whether
-it is forced is each user's plugin option `deep_interview_force`, default on).
+it is forced is each user's plugin option `deep_interview_force`, default on;
+`$prd-helper`/`$adr-helper --deep on|off` overrides it for one stage of one work
+unit, recorded in that unit's `state.md` — `deep-interview.md` §4).
 Never edit the vendored files — adapt only through the overlay's substitution list.
 
 Elsewhere, `$deep-interview`, `$ralph`, `$ralplan`, and `/team` are OPTIONAL external

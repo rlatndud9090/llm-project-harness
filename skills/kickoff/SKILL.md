@@ -118,7 +118,7 @@ next-feature 단계에서 붙였던 `next-feature` 제목을 확정된 작업 �
 제목을 띄운다 — "완료" 산문으로 끝내면 **Done(Idle)**으로 분류돼 background·다중 세션에서 알림이
 안 떠 사용자가 다음 단계를 놓친다.
 
-- 이 스킬의 핸드오프 질문: "골격 생성 완료 — 지금 `$prd-helper`로 PRD 작성에 들어갈까요?"처럼 다음 스킬과 효과를 명시하고 "지금 진행 / 나중에" 선택지를 준다.
+- 이 스킬의 핸드오프 질문: "골격 생성 완료 — 지금 `$prd-helper`로 PRD 작성에 들어갈까요?"처럼 다음 스킬과 효과를 명시하고 "PRD 작성 진행 / PRD 작성 진행 (전역 반대 모드) / 나중에" 선택지를 준다(feature 단위 — PRD가 없는 bugfix·chore는 "지금 진행 / 나중에"). 둘째 선택지는 개인 옵션 deep-interview 강제 값 `${user_config.deep_interview_force}`의 반대 하나만 보인다: `true`(또는 비었거나 `${…}`가 그대로 보이면 기본값 = 강제)면 "PRD 작성 진행 (deep interview 없이)" → `$prd-helper --deep off`, `false`면 "PRD 작성 진행 (deep interview로)" → `$prd-helper --deep on`. 첫째 선택지는 인자 없이 부른다. 정본: `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md` §4 "핸드오프 선택지".
 - **기계 대기는 예외**: 서브에이전트·`Workflow` 결과를 기다리는 중간 상태는 Working이 정답이니 질문으로 끝내지 않는다 — 사람이 행동할 지점만 질문으로 끝낸다.
 - **`$one-shot` 등 무인 오케스트레이터 구간에는 적용하지 않는다**(자동 체이닝; 정지 조건에서만 질문).
 

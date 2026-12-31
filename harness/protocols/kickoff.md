@@ -243,7 +243,10 @@ npm run harness:check
 
 ## 다음 단계
 
-raw 골격이 생기면 `$prd-helper`로 **PRD만** 작성한다. `$kickoff`가 만든 `adr.md`
+raw 골격이 생기면 `$prd-helper`로 **PRD만** 작성한다. feature 단위에서 PRD 작성으로 넘어갈지 묻는 핸드오프
+질문에는 "PRD 작성 진행 / PRD 작성 진행 (전역 deep-interview 옵션의 반대 모드) / 나중에"를 준다 — 전역 `deep_interview_force`가
+켜져 있으면 둘째 선택지는 "(deep interview 없이)"로 `$prd-helper --deep off`를, 꺼져 있으면 "(deep interview로)"로
+`$prd-helper --deep on`을 부른다(`deep-interview.md` §4 "핸드오프 선택지"). `$kickoff`가 만든 `adr.md`
 스켈레톤은 이 시점에 건드리지 않는다 — ADR 작성은 별도 단계(`$adr-helper`)의 몫이고,
 `state.md`의 `stage`가 `adr-draft`로 올라간 뒤에만 허용된다(그 전에는 런타임 가드와
 `harness:check`가 막는다). `$prd-helper`는 ADR 필요 여부만 판단해 PRD `## ADR 필요 여부`에

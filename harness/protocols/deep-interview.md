@@ -28,6 +28,9 @@ OMC가 설치돼 있든 없든 같은 번들 원본을 쓴다(경로가 하나�
 - **unit**: 작업 단위 raw 경로 `docs/raw/<type>/<slug>/`
 - **threshold**: 개인 옵션 `deep_interview_threshold`의 값(호출자 어댑터가 치환된 값을 알려 준다)
 
+호출자는 이 단계의 **유효 모드**(§4 "실행별 오버라이드")가 강제이거나, 판단 모드에서 진입하기로 했을 때만 이 인터뷰로
+들어온다. 유효 모드가 `off`면 들어오지 않는다.
+
 진입하면 `${CLAUDE_PLUGIN_ROOT}/harness/vendor/omc-deep-interview/SKILL.md`를 처음부터 끝까지 읽고
 그 Phase 0부터 진행한다. `reference.md`·`spec-template.md`·`examples.md`는 원본이 지시하는 시점(첫 질문 전,
 Round 4 전, 스펙 작성 전)에 읽는다.
@@ -80,10 +83,50 @@ gates, 설정 항목이 없으면 섹션째 생략), `--frontier`(사용자가 �
 | `deep_interview_force` | `true` | 켜짐: `$prd-helper`·`$adr-helper` Phase 1은 **항상** 이 인터뷰로 진행한다(진입 판단 생략). 꺼짐: 예전처럼 범위·명확도를 보고 진입할지 판단하고, 진입하면 이 인터뷰를 쓴다. |
 | `deep_interview_threshold` | `0.2` | 원본의 모호도 임계값(S2). |
 
+### 실행별 오버라이드 (`--deep on|off`)
+
+전역 옵션을 바꾸지 않고, **이 작업 단위의 한 단계**에서만 강제 여부를 뒤집는다.
+
+- **인자**: `$prd-helper --deep on|off`, `$adr-helper --deep on|off`(`--deep=on`도 같다). 사용자가 직접 붙이거나,
+  핸드오프 질문에서 "현재 전역 옵션의 반대" 선택지를 고르면 호출자가 붙여 부른다(아래 "핸드오프 선택지").
+- **유효 모드** (단계마다 하나):
+  - `on` → 강제와 같다. 판단 없이 이 인터뷰를 진행하고, 승인 훅이 `interview-<stage>.md`를 검사한다(전역이 꺼져 있어도).
+  - `off` → 이 인터뷰로 들어가지 않는다. 호출자 Phase 1의 "좁고 명확" 경로처럼 남은 몇 가지만 구조화 질문으로
+    확인하고 문서를 쓴다. 승인 훅은 이 단계의 스펙을 요구하지 않는다.
+  - 인자도 기록도 없음 → 전역 옵션(`deep_interview_force`)대로다.
+- **기록**: 인자를 받으면 진입 즉시 `state.md` frontmatter에 그 단계의 키 하나만 쓴다 — stage `prd`는
+  `deep_interview_prd: on|off`, stage `adr`은 `deep_interview_adr: on|off`. 같은 때 `## 단계 로그`에
+  `- YYYY-MM-DD <stage>: deep-interview <on|off> (이번 실행 오버라이드, 전역 <true|false>)` 한 줄을 남긴다.
+  승인 훅은 승인 명령만 보므로 이 기록으로 사용자의 선택을 안다.
+- **범위**: 그 작업 단위의 그 단계 하나다. 전역 옵션, 다른 단계(PRD의 `off`는 ADR에 번지지 않는다), 다른 작업 단위에는
+  영향이 없다. 같은 단계를 다시 이어 갈 때(재진입·새 세션) 인자가 없으면 기록된 선택을 그대로 쓴다. 바꾸려면 인자를
+  다시 준다(새 값으로 덮어쓰고 로그를 한 줄 더 남긴다).
+- **누가 쓰나**: 사용자의 명시 선택(호출 인자, 핸드오프 선택지, 아래 "막혔을 때" 질문의 답)이 있을 때만 쓴다. 승인
+  훅에 막혔다고 모델이 묻지 않고 `off`를 써 넣는 것은 승인 인용 위조(D-17)와 같다.
+- **막혔을 때**: 사전 승인이 훅에 막히면 막힌 단계마다 사용자에게 구조화 질문으로 묻는다 — "지금 deep interview
+  진행 / 이 단계는 deep interview 없이 / 나중에". "없이"를 고르면 그 답이 명시 선택이다. **지금 실행 중인 스킬이** 막힌
+  단계의 키(`deep_interview_<막힌 stage>: off`)와 단계 로그 한 줄을 쓰고 같은 승인 발화로 다시 승인을 시도한다. 그래서
+  `$adr-helper`의 통합 사전 승인(`--adr`)에서 PRD 단계가 막히면 `$adr-helper`가 `deep_interview_prd`를 쓴다 —
+  `$prd-helper`로 되돌아가 `stage`를 되감지 않는다. 이 경우만이 다른 단계의 키를 쓰는 예외다.
+- **`$one-shot`**: 무인 구간은 원래 인터뷰를 돌리지 않으므로 인자를 무시하고 키도 쓰지 않는다.
+
+**핸드오프 선택지.** 다음 단계로 `$prd-helper`(kickoff 뒤)나 `$adr-helper`(PRD에서 ADR 필요 판정 뒤)를 부를지 묻는
+질문에는, 기본 진행 선택지 바로 아래에 **전역 옵션의 반대 모드로 진행**하는 선택지를 함께 둔다. 기본 선택지는 인자
+없이 부르고, 반대 선택지는 `--deep`을 붙여 부른다.
+
+| 전역 `deep_interview_force` | 반대 선택지 라벨(예) | 부르는 방법 |
+|---|---|---|
+| 켜짐(`true`, 기본) | "PRD 작성 진행 (deep interview 없이)" | `$prd-helper --deep off` |
+| 꺼짐(`false`) | "PRD 작성 진행 (deep interview로)" | `$prd-helper --deep on` |
+
+ADR 핸드오프도 같다(`$adr-helper --deep off|on`). 반대 선택지는 **현재 전역 값의 반대 하나만** 둔다(같은 모드를
+두 번 보이지 않는다).
+
 강제 모드의 기계 장치 — PreToolUse 훅 `scripts/harness/claude-interview-guard.mjs`:
 
 - 사전 승인 명령(`harness:approve`/`approve.mjs`를 실제로 실행하는 명령, `--final` 아님)을 가로챈다. 이 명령이
-  실제로 전환하는 문서의 스펙만 검사한다 — PRD가 아직 `review`면 `interview-prd.md`, `--adr`이고 ADR이 아직
+  실제로 전환하는 문서 가운데 **유효 모드가 강제인 단계**(그 단계의 `state.md` 오버라이드, 없으면 전역 옵션)의 스펙만
+  검사한다 — PRD가 아직 `review`면 `interview-prd.md`, `--adr`이고 ADR이 아직
   `proposed`면 `interview-adr.md`(이미 사전 승인된 PRD에 나중에 ADR만 붙이는 경우는 `interview-adr.md`만).
   스펙이 없거나 그 `## Metadata`가 아래를 만족하지 않으면 막는다:
   - `Rounds`가 1 이상의 정수이고, `## Interview Transcript`의 `### Round N` 헤딩 수가 그 이상이다.
@@ -93,7 +136,8 @@ gates, 설정 항목이 없으면 섹션째 생략), `--frontier`(사용자가 �
   - 채워지지 않은 템플릿 자리표시자(`{…}`)가 없다.
 - 면제: `--transport one-shot`(사용자가 전 과정을 무인 위임한 `$one-shot` — 물을 사람이 없다). 이 transport는
   실제 `$one-shot` 호출 안에서만 쓴다. 훅을 넘기려고 붙이는 것은 승인 위조(D-17)와 같다. 그 밖의 면제: `--final`
-  (사전 승인 때 이미 검사했다), 옵션이 꺼진 사용자, 작업 단위 맥락이 아닌 곳(fail-open).
+  (사전 승인 때 이미 검사했다), 유효 모드가 강제가 아닌 단계(옵션이 꺼진 사용자, 또는 그 단계에 `off` 오버라이드),
+  작업 단위 맥락이 아닌 곳(fail-open).
 - 훅이 보는 것은 **구조**뿐이다. 질문의 질·채점의 정직성은 모델 몫이다(D-15/D-23). 스펙을 손으로 지어내는
   위조는 승인 인용 위조(D-17)와 같은 잔여 위험으로 둔다.
 - 옵션은 개인 설정이라 CI의 `harness:check`는 이 기록을 강제하지 않는다.

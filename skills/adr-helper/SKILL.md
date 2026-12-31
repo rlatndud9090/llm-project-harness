@@ -12,7 +12,7 @@ description: "PRD에서 ADR이 필요하다고 결론났을 때 아키텍처 결
 
 1. `${CLAUDE_PLUGIN_ROOT}/harness/protocols/adr-helper.md`를 읽는다.
 2. **진입 즉시 `state.md`의 `stage`를 `adr-draft`로 올린다** — 그래야 `adr.md` 편집 잠금이 풀린다(그 전에는 런타임 가드와 `harness:check`가 막는다).
-3. 결정 선택지와 제약을 번들 deep-interview(stage `adr`)로 끌어낸다 — 아래 "deep-interview 설정"의 강제 값이 켜져 있으면 **항상**, 꺼져 있으면 프로토콜 Phase 1 판단대로.
+3. 결정 선택지와 제약을 번들 deep-interview(stage `adr`)로 끌어낸다 — 아래 "deep-interview 설정"의 유효 모드(`--deep` 인자 → `state.md` 기록 → 강제 값 순)가 `on`이면 **항상**, `off`면 인터뷰 없이 한두 번 확인, 판단(강제 꺼짐·오버라이드 없음)이면 프로토콜 Phase 1 판단대로.
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 선택지별 트레이드오프를 조사한다.
 5. `${CLAUDE_PLUGIN_ROOT}/harness/roles/architect.md`로 결정/선택지/선택 근거/결과/검증을 `adr.md`에 작성하고(결정이 여럿이면 `### 결정 N.` 번호를 붙이고, 일부만 대체하면 `supersedes: "../<slug>/adr.md#결정-N"`; 결정을 supersede하면 그 결정을 인용한 지식 불변식이 K5로 재판정 대상이 된다. 지식 마커가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순 점검), 초안이 서면 `stage`를 `adr-review`로 갱신한다.
    화면 결정이 걸려 있으면 `notes.md`에 이미 정한 디자인 결정을 흡수하고, 안 정한 것만 `$design-pick`으로 받은 뒤 통합 사전 승인으로 간다(프로토콜 Phase 3.5).
@@ -35,10 +35,11 @@ frontmatter 편집 금지 — `harness:approve --adr`가 PRD `review`→`pre-app
 
 - 강제: `${user_config.deep_interview_force}` (`true` = 강제, `false` = 판단. 비어 있거나 `${…}` 문자열이 그대로 보이면 기본값 = 강제). 모델이 이 값을 바꾸거나 무시하지 않는다.
 - 임계값: `${user_config.deep_interview_threshold}` (비었거나 0<값<1이 아니면 `0.2`).
+- **이번 실행 오버라이드 `--deep on|off`**: 호출 인자(사용자가 붙였거나 핸드오프 선택지로 붙여 불렀을 때)에 `--deep on`/`--deep off`(`--deep=on`도 같다)가 있으면 이 작업 단위의 ADR 단계에서만 위 강제 값을 뒤집는다. 진입 즉시 `state.md` frontmatter에 `deep_interview_adr: on|off`를 쓰고 `## 단계 로그`에 한 줄 남긴다. 인자가 없으면 `state.md`에 이미 기록된 `deep_interview_adr`를, 그것도 없으면 위 강제 값을 쓴다. `on`은 강제와 같고(전역이 꺼져 있어도 승인 훅이 검사한다), `off`는 deep-interview로 들어가지 않고 남은 몇 가지만 `AskUserQuestion`으로 확인한다. PRD 단계의 `deep_interview_prd`와는 따로이고, 전역 설정은 바꾸지 않는다. 사용자의 명시 선택 없이 `off`를 쓰지 않는다(승인 훅을 피하려는 기록은 위조와 같다). 통합 사전 승인이 훅에 막히면 막힌 단계(PRD·ADR)마다 "지금 deep interview 진행 / 이 단계는 deep interview 없이 / 나중에"를 `AskUserQuestion`으로 묻고, "없이"를 고르면 이 스킬이 그 단계의 키를 쓰고 다시 승인한다 — PRD 단계가 막혔으면 여기서 `deep_interview_prd: off`를 쓴다(`$prd-helper`로 되돌아가 stage를 되감지 않는다). 정본: `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md` §4 "실행별 오버라이드"·"막혔을 때".
 - 정본 `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md`를 읽고, 그것이 가리키는
   `${CLAUDE_PLUGIN_ROOT}/harness/vendor/omc-deep-interview/SKILL.md`를 **처음부터 끝까지** 읽어 stage `adr`로 진행한다.
   원본 문장대로 하고 요약·의역·"개선"을 하지 않는다. OMC의 `/deep-interview` 스킬을 따로 부르지 않는다(같은 원본이 번들돼 있다).
-- 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-adr.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
+- 유효 모드가 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-adr.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
   이미 유효한 스펙이 있으면 처음부터 다시 하지 않는다(재진입 규칙). 사전 승인이 끝나면 `.interview-adr-state.json`을 지운다(커밋하지 않는다).
 - **`$one-shot` 무인 구간에서는 옵션과 관계없이 인터뷰를 돌리지 않는다**(`one-shot.md` Phase 2). 남은 모호함은 `## 열린 질문`에 둔다.
 - 질문 transport는 원본대로 `AskUserQuestion`을 쓴다.

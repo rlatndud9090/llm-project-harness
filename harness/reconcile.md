@@ -28,6 +28,10 @@
 
 ---
 
+## 2.21.0
+
+- (없음) — `$prd-helper`·`$adr-helper`에 이번 실행만 전역 deep-interview 강제 여부를 뒤집는 `--deep on|off`와, kickoff·ADR 핸드오프 질문의 "전역 반대 모드" 선택지가 생겼다. 마켓플레이스 갱신으로 자동 반영. 키가 없는 기존 단위는 전역 옵션을 그대로 따른다.
+
 ## 2.20.0
 
 - (없음) — prd/adr-helper가 번들 deep-interview를 쓰고 개인 옵션 `deep_interview_force`(기본 켜짐)로 강제한다. 마켓플레이스 갱신으로 자동 반영. 끄려면 각 사용자가 `/config`의 lph "PRD·ADR deep-interview 강제"를 끈다(레포 배선 아님). 업데이트 시점에 PRD가 `review`인 진행 중 단위는 사전 승인 전에 인터뷰가 필요하다.

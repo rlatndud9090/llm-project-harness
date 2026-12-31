@@ -10,7 +10,7 @@ description: "PRD를 인터뷰·리서치·리뷰로 함께 작성할 때 사용
 ## 실행 순서
 
 1. `${CLAUDE_PLUGIN_ROOT}/harness/protocols/prd-helper.md`를 읽는다.
-2. 사용자 의견과 결정 경계를 번들 deep-interview로 수집한다 — 아래 "deep-interview 설정"의 강제 값이 켜져 있으면 **항상**, 꺼져 있으면 프로토콜 Phase 1 판단대로.
+2. 사용자 의견과 결정 경계를 번들 deep-interview로 수집한다 — 아래 "deep-interview 설정"의 유효 모드(`--deep` 인자 → `state.md` 기록 → 강제 값 순)가 `on`이면 **항상**, `off`면 인터뷰 없이 남은 것만 확인, 판단(강제 꺼짐·오버라이드 없음)이면 프로토콜 Phase 1 판단대로.
 3. `${CLAUDE_PLUGIN_ROOT}/harness/roles/researcher.md`로 레퍼런스/선행 사례를 모은다(출처는 notes에). 지식 마커(`lph-knowledge: 1`)가 있으면 `node "${CLAUDE_PLUGIN_ROOT}/scripts/harness/knowledge.mjs" brief --area <area>`로 기존 불변식과 모순되는 요구가 없는지 점검한다(넛지).
 4. `${CLAUDE_PLUGIN_ROOT}/harness/roles/prd-writer.md`로 PRD 초안을 작성한다.
    배치나 흐름이 다투고 화면을 봐야 요구가 정해지면, 언제든 `$design-pick`을 불러 정하고 `notes.md`에 남긴다(화면 배치만으로는 ADR 사유가 아니다).
@@ -41,10 +41,11 @@ PRD는 한국어로 작성하고 `review` 상태로 둔다. **`adr.md`는 절대
 
 - 강제: `${user_config.deep_interview_force}` (`true` = 강제, `false` = 판단. 비어 있거나 `${…}` 문자열이 그대로 보이면 기본값 = 강제). 모델이 이 값을 바꾸거나 무시하지 않는다.
 - 임계값: `${user_config.deep_interview_threshold}` (비었거나 0<값<1이 아니면 `0.2`).
+- **이번 실행 오버라이드 `--deep on|off`**: 호출 인자(사용자가 붙였거나 핸드오프 선택지로 붙여 불렀을 때)에 `--deep on`/`--deep off`(`--deep=on`도 같다)가 있으면 이 작업 단위의 PRD 단계에서만 위 강제 값을 뒤집는다. 진입 즉시 `state.md` frontmatter에 `deep_interview_prd: on|off`를 쓰고 `## 단계 로그`에 한 줄 남긴다. 인자가 없으면 `state.md`에 이미 기록된 `deep_interview_prd`를, 그것도 없으면 위 강제 값을 쓴다. `on`은 강제와 같고(전역이 꺼져 있어도 승인 훅이 검사한다), `off`는 deep-interview로 들어가지 않고 남은 몇 가지만 `AskUserQuestion`으로 확인한다. ADR 단계에는 번지지 않고, 전역 설정은 바꾸지 않는다. 사용자의 명시 선택 없이 `off`를 쓰지 않는다(승인 훅을 피하려는 기록은 위조와 같다). 사전 승인이 훅에 막히면 "지금 deep interview 진행 / 이 단계는 deep interview 없이 / 나중에"를 `AskUserQuestion`으로 묻고, "없이"를 고르면 그때 키를 쓰고 다시 승인한다. 정본: `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md` §4 "실행별 오버라이드"·"막혔을 때".
 - 정본 `${CLAUDE_PLUGIN_ROOT}/harness/protocols/deep-interview.md`를 읽고, 그것이 가리키는
   `${CLAUDE_PLUGIN_ROOT}/harness/vendor/omc-deep-interview/SKILL.md`를 **처음부터 끝까지** 읽어 stage `prd`로 진행한다.
   원본 문장대로 하고 요약·의역·"개선"을 하지 않는다. OMC의 `/deep-interview` 스킬을 따로 부르지 않는다(같은 원본이 번들돼 있다).
-- 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-prd.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
+- 유효 모드가 강제일 때 사전 승인 전에 `docs/raw/<type>/<slug>/interview-prd.md`(원본 spec)가 있어야 한다. 없으면 승인 훅이 막는다.
   이미 유효한 스펙이 있으면 처음부터 다시 하지 않는다(재진입 규칙). 사전 승인이 끝나면 `.interview-prd-state.json`을 지운다(커밋하지 않는다).
 - **`$one-shot` 무인 구간에서는 옵션과 관계없이 인터뷰를 돌리지 않는다**(`one-shot.md` Phase 2). 남은 모호함은 `## 열린 질문`에 둔다.
 - 질문 transport는 원본대로 `AskUserQuestion`을 쓴다.
@@ -83,7 +84,7 @@ ClaudeCode에서는 자기 도구로 더 자연스럽게 진행한다(공용 절
 제목을 띄운다 — "완료" 산문으로 끝내면 **Done(Idle)**으로 분류돼 background·다중 세션에서 알림이
 안 떠 사용자가 다음 단계를 놓친다.
 
-- 이 스킬의 핸드오프 질문: 분기마다 하나의 질문으로 끝낸다. ADR 불필요면 사전 승인 질문("이 PRD를 pre-approved로 올릴까요? 구현까지 바로 시작할까요?" — 사전 승인하고 바로 구현 / 사전 승인만 / 아직)이 구현 진입 질문을 겸한다 — 승인 뒤 "`$feature-develop`로 들어갈까요?"를 따로 묻지 않는다. ADR 필요면 핸드오프 질문("이 PRD로 `$adr-helper`에 넘어갈까요?" — ADR 작성으로 진행 / PRD 먼저 고치기 / 나중에)을 띄운다. 선택별 동작은 프로토콜 Phase 5 "필요하면". **두 질문 모두 질문 직전 PRD 브리핑이 적용된다.** **특히 ADR 필요로 `$adr-helper`에 넘길 때 "완료" 산문으로 끝내지 않는다** — 이 핸드오프가 대표적으로 알림을 놓치던 지점이다.
+- 이 스킬의 핸드오프 질문: 분기마다 하나의 질문으로 끝낸다. ADR 불필요면 사전 승인 질문("이 PRD를 pre-approved로 올릴까요? 구현까지 바로 시작할까요?" — 사전 승인하고 바로 구현 / 사전 승인만 / 아직)이 구현 진입 질문을 겸한다 — 승인 뒤 "`$feature-develop`로 들어갈까요?"를 따로 묻지 않는다. ADR 필요면 핸드오프 질문("이 PRD로 `$adr-helper`에 넘어갈까요?" — ADR 작성으로 진행 / ADR 작성으로 진행 (전역 반대 모드) / PRD 먼저 고치기 / 나중에)을 띄운다. 둘째 선택지는 위 강제 값 `${user_config.deep_interview_force}`의 반대 하나만 보인다: 강제(`true`·비었음·치환 안 됨)면 "ADR 작성으로 진행 (deep interview 없이)" → `$adr-helper --deep off`, `false`면 "ADR 작성으로 진행 (deep interview로)" → `$adr-helper --deep on`. 첫째 선택지는 인자 없이 부른다. 선택별 동작은 프로토콜 Phase 5 "필요하면". **두 질문 모두 질문 직전 PRD 브리핑이 적용된다.** **특히 ADR 필요로 `$adr-helper`에 넘길 때 "완료" 산문으로 끝내지 않는다** — 이 핸드오프가 대표적으로 알림을 놓치던 지점이다.
 - **기계 대기는 예외**: 서브에이전트·`Workflow` 결과를 기다리는 중간 상태는 Working이 정답이니 질문으로 끝내지 않는다 — 사람이 행동할 지점만 질문으로 끝낸다.
 - **`$design-pick` 제출 대기도 예외**: 질문이 열려 있으면 제출 알림이 막힌다. 그 스킬의 "대기 방식"을 따른다.
 - **`$one-shot` 등 무인 오케스트레이터 구간에는 적용하지 않는다**(자동 체이닝; 정지 조건에서만 질문).

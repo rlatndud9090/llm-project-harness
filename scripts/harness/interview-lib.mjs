@@ -37,6 +37,31 @@ export function resolveInterviewOptions(env = process.env) {
   return { force, threshold };
 }
 
+// Per-run override (`$prd-helper --deep on|off`, `$adr-helper --deep on|off`, or the
+// matching handoff option). The skill records the user's choice for THAT stage of the
+// unit in state.md frontmatter, so the hook — which only sees the approve command —
+// can honour it. It overrides the global option for that stage only; the global
+// option itself is never changed.
+export const DEEP_INTERVIEW_OVERRIDE_KEYS = { prd: "deep_interview_prd", adr: "deep_interview_adr" };
+
+// "on"/"off" (also true/false, 1/0, yes/no) → boolean; anything else (absent, blank,
+// typo) → null = no override, the global option applies.
+export function parseDeepOverride(value) {
+  const text = String(value ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .toLowerCase();
+  if (/^(on|true|1|yes)$/.test(text)) return true;
+  if (/^(off|false|0|no)$/.test(text)) return false;
+  return null;
+}
+
+// Effective enforcement per stage: that stage's recorded override, else the global option.
+export function resolveStageForce(globalForce, stateFrontmatter, stage) {
+  const override = parseDeepOverride(stateFrontmatter?.[DEEP_INTERVIEW_OVERRIDE_KEYS[stage]]);
+  return override === null ? globalForce : override;
+}
+
 // Shell-ish tokenizer: honours single/double quotes and backslash escapes, and splits
 // into command segments on unquoted `&&`, `||`, `;`, `|`, `&`, and newlines. It also
 // removes what the shell removes before the program sees argv — backslash-newline
